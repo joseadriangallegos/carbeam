@@ -71,6 +71,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract tag release notes
+        run: git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > release_notes.md
+
       - name: Download built APK
         uses: actions/download-artifact@v4
         with:
@@ -84,4 +91,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/carbeam-*.apk
+          body_path: release_notes.md
           generate_release_notes: true
