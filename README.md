@@ -64,21 +64,25 @@ Every user hosts their own private signaling portal on **Cloudflare Pages** (**1
 
 ### 2. Install the CarBeam APK
 
-- **Easiest:** Download the latest `carbeam-v*.apk` from the **[GitHub Releases](../../releases)** page and install it on your Android phone (Android 10+ / API 29+).
-- **Or build from source** (requires JDK 17 + Android SDK 35):
-  ```bash
-  cd android-app
-  ./gradlew assembleDebug
-  ```
+- **Easiest:** Download `carbeam-v*.apk` from the **[GitHub Releases](../../releases)** page onto your Android phone (Android 10+ / API 29+) and tap to install *(allow "Install unknown apps" if prompted)*.
+- **Or build from source** (requires JDK 17 + Android SDK 35): see [`docs/SETUP_ANDROID.md`](docs/SETUP_ANDROID.md).
 
-### 3. Configure Portal URL &amp; Pair
+### 3. First-Time Setup on Your Phone (One-Time Only)
 
-1. Open **CarBeam → ⚙ Settings** on your Android phone:
-   - Tap the **Portal URL** field and paste your Cloudflare Pages URL (e.g. `https://my-carbeam.pages.dev`).
-   - Enable **Touch Control** (Accessibility) and **Display over other apps**.
-   - Tap **Start Projection**.
-2. Connect your **Tesla** (enable *"Remain connected in Drive"* in the Tesla's Wi-Fi settings!) or **iPad** to your phone's **Wi-Fi Hotspot**.
-3. Open your portal URL in the car browser and enter the 6-character code from **CarBeam → ⚙ Settings → Pair Browser**.
+Open **CarBeam** and go to the **⚙ Settings** tab at the bottom:
+
+1. **Set your Portal URL:** Tap **Web portal (tap to edit)**, paste your Cloudflare Pages URL (e.g. `https://my-carbeam.pages.dev`), and tap **Save**.
+2. **Enable Touch Control (Accessibility):** Tap the **Touch Control** tile → find **CarBeam** and turn it **ON** so taps and swipes from the car screen work.
+   > **Android 13+ "Restricted setting" tip:** Because the APK is installed outside the Play Store, Android may gray out the Accessibility toggle at first. To unlock it: open **Android Settings → Apps → CarBeam → tap ⋮ (top-right) → Allow restricted settings**, then go back and toggle **CarBeam** ON.
+3. **Allow Display Over Other Apps:** Tap the **Landscape / Allow** tile → allow **CarBeam** *(used for rotation lock and keeping the screen awake across all apps)*.
+4. **Start Projection:** Tap the **Projection** tile and accept **Start now** *(Android 14+ automatically selects Entire Screen)*. If your phone is rooted with Magisk, tap **Grant** when prompted.
+5. **Pair Your Car / Tablet Browser:**
+   - Turn on your phone's **Wi-Fi Hotspot** and connect your **Tesla** *(enable **"Remain connected in Drive"** in the Tesla's Wi-Fi settings!)* or **iPad**.
+   - Open your `https://my-carbeam.pages.dev` URL in the car/tablet browser.
+   - On your phone, tap **Pair browser** (or **New code**) in **⚙ Settings** to generate a 6-character code (valid for 60 s) and enter it in the browser.
+   - That's it! Pairing is saved permanently—next time you get in the car, just open the bookmark and it connects automatically.
+
+👉 Full onboarding & troubleshooting guide: **[`docs/SETUP_ANDROID.md`](docs/SETUP_ANDROID.md)**
 
 ---
 
