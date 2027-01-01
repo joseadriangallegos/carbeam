@@ -84,4 +84,16 @@
     <string name="btn_cancel">Annulla</string>
     <string name="btn_edit">✎ Modifica</string>
     <string name="opt_language">Lingua</string>
+    <string name="opt_video_latency">Latenza video</string>
+    <string name="helper_video_latency">Riduce al minimo il buffer del browser (playoutDelayHint = 0) per risposta immediata in LAN.</string>
+    <string name="opt_standard">Standard</string>
+    <string name="opt_ultra_low">Ultra-bassa</string>
+    <string name="opt_touch_drag">Trascinamento touch</string>
+    <string name="helper_touch_drag">Tempo reale segue il dito dal vivo su mappe e liste; Classico invia il gesto al rilascio.</string>
+    <string name="opt_classic">Classico</string>
+    <string name="opt_realtime">Tempo reale</string>
+    <string name="opt_audio_buffer">Buffer audio</string>
+    <string name="helper_audio_buffer">Adattivo parte da 60 ms (UDP) per migliore sincronia labiale e si adatta automaticamente al jitter.</string>
+    <string name="opt_audio_stable">Stabile (110 ms)</string>
+    <string name="opt_audio_adaptive">Adattivo (60 ms)</string>
 </resources>

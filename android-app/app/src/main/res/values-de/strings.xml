@@ -84,4 +84,16 @@
     <string name="btn_cancel">Abbrechen</string>
     <string name="btn_edit">✎ Bearbeiten</string>
     <string name="opt_language">Sprache</string>
+    <string name="opt_video_latency">Videolatenz</string>
+    <string name="helper_video_latency">Minimiert den Browser-Jitter-Puffer (playoutDelayHint = 0) für sofortige Reaktion im LAN.</string>
+    <string name="opt_standard">Standard</string>
+    <string name="opt_ultra_low">Ultra-niedrig</string>
+    <string name="opt_touch_drag">Touch-Ziehen</string>
+    <string name="helper_touch_drag">Echtzeit folgt deinem Finger live in Karten und Listen; Klassisch sendet die Geste beim Loslassen.</string>
+    <string name="opt_classic">Klassisch</string>
+    <string name="opt_realtime">Echtzeit</string>
+    <string name="opt_audio_buffer">Audiopuffer</string>
+    <string name="helper_audio_buffer">Adaptiv startet bei 60 ms (UDP) für bessere Lippensynchronität und erweitert sich bei Jitter automatisch.</string>
+    <string name="opt_audio_stable">Stabil (110 ms)</string>
+    <string name="opt_audio_adaptive">Adaptiv (60 ms)</string>
 </resources>

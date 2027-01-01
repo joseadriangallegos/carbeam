@@ -37,6 +37,8 @@ class CarBeamService : Service() {
     private var lastViewportW = 0
     @Volatile
     private var lastViewportH = 0
+    @Volatile
+    private var realtimeDragEnabled = true
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -96,6 +98,12 @@ class CarBeamService : Service() {
                 streamer?.sendLanguage(webLang)
                 return START_STICKY
             }
+            ACTION_UPDATE_PERF_CONFIG -> {
+                val cfg = QualityPrefs.load(applicationContext)
+                realtimeDragEnabled = cfg.realtimeDrag
+                streamer?.sendPerfConfig(cfg.lowLatencyVideo, cfg.adaptiveAudioBuffer)
+                return START_STICKY
+            }
             ACTION_START_PROJECTION -> {
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
                 val resultData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -121,6 +129,7 @@ class CarBeamService : Service() {
         acquireScreenWakeLock()
 
         val quality = QualityPrefs.load(applicationContext)
+        realtimeDragEnabled = quality.realtimeDrag
         ServerStateHolder.update { it.copy(audioToBrowser = quality.audioToBrowser) }
         if (OrientationLockManager.hasOverlayPermission(applicationContext)) {
             OrientationLockManager.setKeepScreenOn(applicationContext, true)
@@ -214,7 +223,7 @@ class CarBeamService : Service() {
                     val action = json.optString("action", "")
                     val x = json.optDouble("x", 0.0).toFloat()
                     val y = json.optDouble("y", 0.0).toFloat()
-                    CarBeamAccessibilityService.instance?.handleNormalizedTouch(action, x, y)
+                    CarBeamAccessibilityService.instance?.handleNormalizedTouch(action, x, y, realtimeDragEnabled)
                 }
                 "setAudioToBrowser" -> {
                     val enabled = json.optBoolean("enabled", false)
@@ -480,6 +489,7 @@ class CarBeamService : Service() {
         const val ACTION_UPDATE_DIM_SCREEN = "dev.carbeam.app.UPDATE_DIM_SCREEN"
         const val ACTION_UPDATE_DENSITY = "dev.carbeam.app.UPDATE_DENSITY"
         const val ACTION_UPDATE_LANGUAGE = "dev.carbeam.app.UPDATE_LANGUAGE"
+        const val ACTION_UPDATE_PERF_CONFIG = "dev.carbeam.app.UPDATE_PERF_CONFIG"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
         const val EXTRA_AUDIO_TO_BROWSER = "audio_to_browser"

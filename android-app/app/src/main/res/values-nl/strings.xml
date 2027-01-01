@@ -84,4 +84,16 @@
     <string name="btn_cancel">Annuleren</string>
     <string name="btn_edit">✎ Bewerken</string>
     <string name="opt_language">Taal</string>
+    <string name="opt_video_latency">Videolatentie</string>
+    <string name="helper_video_latency">Minimaliseert de browserbuffer (playoutDelayHint = 0) voor directe respons op LAN.</string>
+    <string name="opt_standard">Standaard</string>
+    <string name="opt_ultra_low">Ultra-laag</string>
+    <string name="opt_touch_drag">Aanraak-slepen</string>
+    <string name="helper_touch_drag">Realtime volgt je vinger live in kaarten en lijsten; Klassiek verzendt de veeg bij loslaten.</string>
+    <string name="opt_classic">Klassiek</string>
+    <string name="opt_realtime">Realtime</string>
+    <string name="opt_audio_buffer">Audiobuffer</string>
+    <string name="helper_audio_buffer">Adaptief start op 60 ms (UDP) voor strakkere lipsync en schaalt automatisch op bij jitter.</string>
+    <string name="opt_audio_stable">Stabiel (110 ms)</string>
+    <string name="opt_audio_adaptive">Adaptief (60 ms)</string>
 </resources>

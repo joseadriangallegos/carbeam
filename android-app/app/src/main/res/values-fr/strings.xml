@@ -84,4 +84,16 @@
     <string name="btn_cancel">Annuler</string>
     <string name="btn_edit">✎ Modifier</string>
     <string name="opt_language">Langue</string>
+    <string name="opt_video_latency">Latence vidéo</string>
+    <string name="helper_video_latency">Réduit le tampon du navigateur (playoutDelayHint = 0) pour une réactivité maximale en LAN.</string>
+    <string name="opt_standard">Standard</string>
+    <string name="opt_ultra_low">Ultra-basse</string>
+    <string name="opt_touch_drag">Glissement tactile</string>
+    <string name="helper_touch_drag">Temps réel suit votre doigt en direct dans les cartes et listes ; Classique envoie le geste au relâchement.</string>
+    <string name="opt_classic">Classique</string>
+    <string name="opt_realtime">Temps réel</string>
+    <string name="opt_audio_buffer">Tampon audio</string>
+    <string name="helper_audio_buffer">Adaptatif démarre à 60 ms (UDP) pour une meilleure synchro et s\'ajuste automatiquement en cas de gigue.</string>
+    <string name="opt_audio_stable">Stable (110 ms)</string>
+    <string name="opt_audio_adaptive">Adaptatif (60 ms)</string>
 </resources>

@@ -7,7 +7,7 @@
 
   const videoEl = document.getElementById('aaVideo');
   const canvasEl = document.getElementById('aaCanvas');
-  const canvasCtx = canvasEl ? canvasEl.getContext('2d', { alpha: false }) : null;
+  const canvasCtx = canvasEl ? canvasEl.getContext('2d', { alpha: false, desynchronized: true }) : null;
   const useCanvasVideo = Boolean(canvasEl && canvasCtx && typeof window.MediaStreamTrackProcessor === 'function');
   const activeMediaEl = useCanvasVideo ? canvasEl : videoEl;
   if (useCanvasVideo) {
@@ -38,6 +38,8 @@
   let audioWorkletLoading = false;
   let audioNextTime = 0;
   let audioToBrowser = false;
+  let lowLatencyVideo = localStorage.getItem('carbeam_low_latency_video') !== '0';
+  let adaptiveAudioBuffer = localStorage.getItem('carbeam_adaptive_audio') !== '0';
   let viewportResizeTimer = null;
   let revealSettleTimer = null;
   let revealFallbackTimer = null;
@@ -293,7 +295,7 @@
     }
     if (audioCtx && audioCtx.audioWorklet && !audioWorkletNode && !audioWorkletLoading) {
       audioWorkletLoading = true;
-      audioCtx.audioWorklet.addModule('/audio-worklet.js?v=23')
+      audioCtx.audioWorklet.addModule('/audio-worklet.js?v=34')
         .then(() => {
           if (!audioCtx || audioWorkletNode) return;
           const node = new AudioWorkletNode(audioCtx, 'carbeam-audio-processor', {
@@ -302,6 +304,7 @@
             outputChannelCount: [2]
           });
           node.connect(audioCtx.destination);
+          node.port.postMessage({ type: 'config', adaptive: adaptiveAudioBuffer });
           audioWorkletNode = node;
         })
         .catch(() => {
@@ -507,7 +510,10 @@
       step = 'create-dc';
       const dc = peer.createDataChannel('control', { ordered: true });
       controlChannel = dc;
-      const ac = peer.createDataChannel('audio', { ordered: true, maxRetransmits: 2 });
+      const audioDcInit = adaptiveAudioBuffer
+        ? { ordered: false, maxRetransmits: 0 }
+        : { ordered: true, maxRetransmits: 2 };
+      const ac = peer.createDataChannel('audio', audioDcInit);
       ac.binaryType = 'arraybuffer';
       ac.onmessage = (ev) => {
         if (ev.data instanceof ArrayBuffer) {
@@ -528,6 +534,17 @@
             window.CarBeamI18n?.setLang(msg.lang || '');
             updateAudioButtonUi();
             updateClockAndLive();
+          } else if (msg && msg.type === 'perfConfig') {
+            lowLatencyVideo = Boolean(msg.lowLatencyVideo);
+            adaptiveAudioBuffer = Boolean(msg.adaptiveAudioBuffer);
+            try {
+              localStorage.setItem('carbeam_low_latency_video', lowLatencyVideo ? '1' : '0');
+              localStorage.setItem('carbeam_adaptive_audio', adaptiveAudioBuffer ? '1' : '0');
+            } catch (_) {}
+            applyVideoPlayoutHint(peer);
+            try {
+              audioWorkletNode?.port.postMessage({ type: 'config', adaptive: adaptiveAudioBuffer });
+            } catch (_) {}
           }
         } catch (_) {}
       };
@@ -543,8 +560,25 @@
         setTimeout(refreshRouteMode, 1200);
       };
 
+      function applyVideoPlayoutHint(targetPeer) {
+        if (!targetPeer || typeof targetPeer.getReceivers !== 'function') return;
+        for (const receiver of targetPeer.getReceivers()) {
+          if (receiver.track && receiver.track.kind === 'video') {
+            try {
+              if ('playoutDelayHint' in receiver) {
+                receiver.playoutDelayHint = lowLatencyVideo ? 0 : undefined;
+              }
+              if ('jitterBufferTarget' in receiver) {
+                receiver.jitterBufferTarget = lowLatencyVideo ? 0 : null;
+              }
+            } catch (_) {}
+          }
+        }
+      }
+
       peer.ontrack = (event) => {
         if (pc !== peer) return;
+        applyVideoPlayoutHint(peer);
         if (useCanvasVideo && event.track && event.track.kind === 'video') {
           try { canvasFrameReader?.cancel(); } catch (_) {}
           const processor = new MediaStreamTrackProcessor({ track: event.track });
@@ -784,26 +818,53 @@
   }
 
   let pointerDown = false;
+  let pendingMoveEv = null;
+  let moveRafId = null;
+
+  function flushPendingMove() {
+    moveRafId = null;
+    if (pointerDown && pendingMoveEv) {
+      const ev = pendingMoveEv;
+      pendingMoveEv = null;
+      sendTouch('move', ev);
+    }
+  }
+
   activeMediaEl.addEventListener('pointerdown', (e) => {
     ensureAudioContext();
     if (!useCanvasVideo && videoEl.paused && videoEl.srcObject) {
       videoEl.play().catch(() => {});
     }
     pointerDown = true;
+    pendingMoveEv = null;
     activeMediaEl.setPointerCapture(e.pointerId);
     sendTouch('down', e);
   });
   activeMediaEl.addEventListener('pointermove', (e) => {
-    if (pointerDown) sendTouch('move', e);
+    if (!pointerDown) return;
+    pendingMoveEv = e;
+    if (moveRafId === null) {
+      moveRafId = requestAnimationFrame(flushPendingMove);
+    }
   });
   activeMediaEl.addEventListener('pointerup', (e) => {
     if (pointerDown) {
+      if (moveRafId !== null) {
+        cancelAnimationFrame(moveRafId);
+        moveRafId = null;
+      }
+      pendingMoveEv = null;
       pointerDown = false;
       sendTouch('up', e);
     }
   });
   activeMediaEl.addEventListener('pointercancel', (e) => {
     if (pointerDown) {
+      if (moveRafId !== null) {
+        cancelAnimationFrame(moveRafId);
+        moveRafId = null;
+      }
+      pendingMoveEv = null;
       pointerDown = false;
       sendTouch('cancel', e);
     }

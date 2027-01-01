@@ -63,6 +63,27 @@ test('AudioWorklet handles 24kHz -> 48kHz resampling and reset cleanly', () => {
   assert.equal(outL[0], 0);
 });
 
+test('AudioWorklet adaptive mode starts playback at 60ms and steps up after underrun', () => {
+  const proc = loadAudioWorkletProcessor(48000);
+  proc.port.onmessage({ data: { type: 'config', adaptive: true } });
+
+  const outL = new Float32Array(128);
+  const outR = new Float32Array(128);
+
+  // Feed 3 x 20ms = 60ms (2880 frames) -> should start playing immediately in adaptive mode
+  for (let i = 0; i < 3; i++) {
+    proc.port.onmessage({ data: { left: new Float32Array(960).fill(0.5), rate: 48000 } });
+  }
+  proc.process([], [[outL, outR]]);
+  assert.ok(outL[10] > 0.4, `Expected audio in adaptive 60ms mode, got ${outL[10]}`);
+
+  // Drain buffer to trigger an underrun -> targetPrebufferSec should step up from 0.06 to 0.08
+  for (let i = 0; i < 30; i++) {
+    proc.process([], [[outL, outR]]);
+  }
+  assert.ok(proc.targetPrebufferSec >= 0.08, `Expected adaptive step-up, got ${proc.targetPrebufferSec}`);
+});
+
 test('PWA manifest, service worker, headers, and PNG icons are valid and present', () => {
   const manifestPath = path.join(webDir, 'manifest.webmanifest');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));

@@ -1,6 +1,7 @@
 // CarBeam Real-Time Ring Buffer AudioWorkletProcessor
 // Runs on the browser's dedicated audio thread for glitch-free continuous playback
-// with built-in linear resampling and gentle adaptive clock-drift compensation.
+// with built-in linear resampling, gentle adaptive clock-drift compensation,
+// and switchable Adaptive (60ms->130ms) vs. Stable (110ms) prebuffering.
 
 class CarBeamAudioProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -17,9 +18,21 @@ class CarBeamAudioProcessor extends AudioWorkletProcessor {
     this.lastL = 0;
     this.lastR = 0;
 
+    // Buffer strategy: adaptive starts snappy at 60ms and steps up on underrun;
+    // stable holds a fixed 110ms cushion.
+    this.adaptive = false;
+    this.targetPrebufferSec = 0.11;
+    this.cleanFramesSinceUnderrun = 0;
+
     this.port.onmessage = (ev) => {
       const msg = ev.data;
       if (!msg) return;
+      if (msg.type === 'config') {
+        this.adaptive = Boolean(msg.adaptive);
+        this.targetPrebufferSec = this.adaptive ? 0.06 : 0.11;
+        this.cleanFramesSinceUnderrun = 0;
+        return;
+      }
       if (msg.type === 'reset') {
         this.writePos = 0;
         this.readPos = 0;
@@ -27,6 +40,8 @@ class CarBeamAudioProcessor extends AudioWorkletProcessor {
         this.playing = false;
         this.lastL = 0;
         this.lastR = 0;
+        this.targetPrebufferSec = this.adaptive ? 0.06 : 0.11;
+        this.cleanFramesSinceUnderrun = 0;
         return;
       }
       const left = msg.left;
@@ -39,10 +54,11 @@ class CarBeamAudioProcessor extends AudioWorkletProcessor {
       }
 
       const n = left.length;
-      // If buffer is way too full (> 320 ms), trim oldest frames cleanly
-      const maxFill = Math.floor(this.srcRate * 0.32);
+      const maxFillSec = this.adaptive ? Math.max(0.20, this.targetPrebufferSec + 0.14) : 0.32;
+      const trimTargetSec = this.adaptive ? this.targetPrebufferSec + 0.02 : 0.12;
+      const maxFill = Math.floor(this.srcRate * maxFillSec);
       if (this.available + n > maxFill) {
-        const drop = (this.available + n) - Math.floor(this.srcRate * 0.12);
+        const drop = (this.available + n) - Math.floor(this.srcRate * trimTargetSec);
         this.readPos = (this.readPos + drop) % this.capacity;
         this.available = Math.max(0, this.available - drop);
       }
@@ -65,7 +81,8 @@ class CarBeamAudioProcessor extends AudioWorkletProcessor {
     const outR = out.length > 1 ? out[1] : null;
     const frames = outL.length;
 
-    const prebuffer = Math.floor(this.srcRate * 0.11); // 110 ms smooth cushion
+    const prebufferSec = this.adaptive ? this.targetPrebufferSec : 0.11;
+    const prebuffer = Math.floor(this.srcRate * prebufferSec);
     if (!this.playing) {
       if (this.available >= prebuffer) {
         this.playing = true;
@@ -79,12 +96,15 @@ class CarBeamAudioProcessor extends AudioWorkletProcessor {
     // Adaptive resampling ratio to absorb crystal clock drift silently
     let ratio = this.srcRate / sampleRate;
     const fillSec = this.available / this.srcRate;
-    if (fillSec > 0.20) {
+    const highWater = this.adaptive ? prebufferSec + 0.075 : 0.20;
+    const lowWater = this.adaptive ? Math.max(0.025, prebufferSec - 0.03) : 0.045;
+    if (fillSec > highWater) {
       ratio *= 1.004;
-    } else if (fillSec < 0.045) {
+    } else if (fillSec < lowWater) {
       ratio *= 0.996;
     }
 
+    let hadUnderrun = false;
     for (let i = 0; i < frames; i++) {
       if (this.available < 2) {
         // Underrun: gently decay last sample to 0 (no click) and re-prebuffer
@@ -93,6 +113,7 @@ class CarBeamAudioProcessor extends AudioWorkletProcessor {
         outL[i] = this.lastL;
         if (outR) outR[i] = this.lastR;
         this.playing = false;
+        hadUnderrun = true;
         continue;
       }
 
@@ -115,6 +136,20 @@ class CarBeamAudioProcessor extends AudioWorkletProcessor {
       }
       if (this.readPos >= this.capacity) {
         this.readPos -= this.capacity;
+      }
+    }
+
+    if (this.adaptive) {
+      if (hadUnderrun) {
+        this.targetPrebufferSec = Math.min(0.13, this.targetPrebufferSec + 0.02);
+        this.cleanFramesSinceUnderrun = 0;
+      } else {
+        this.cleanFramesSinceUnderrun += frames;
+        // Gently recover back down toward 60ms after 8s of clean playback
+        if (this.targetPrebufferSec > 0.06 && this.cleanFramesSinceUnderrun >= sampleRate * 8) {
+          this.targetPrebufferSec = Math.max(0.06, this.targetPrebufferSec - 0.01);
+          this.cleanFramesSinceUnderrun = 0;
+        }
       }
     }
 

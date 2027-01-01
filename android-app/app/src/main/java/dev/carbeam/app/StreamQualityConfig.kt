@@ -23,7 +23,10 @@ data class StreamQualityConfig(
     val matchBrowserScreen: Boolean = true,
     val displayDensityDpi: Int = 0, // 0 = native, 280 = Media, 230 = Compacta
     val dimPhoneScreen: Boolean = true,
-    val autoStartOnCharge: Boolean = false
+    val autoStartOnCharge: Boolean = false,
+    val lowLatencyVideo: Boolean = true,
+    val realtimeDrag: Boolean = true,
+    val adaptiveAudioBuffer: Boolean = true
 ) {
     val bitRateBps: Int get() = (bitRateMbps * 1_000_000f).toInt()
 }
@@ -40,6 +43,9 @@ object QualityPrefs {
     private const val KEY_DISPLAY_DENSITY_DPI = "display_density_dpi"
     private const val KEY_DIM_PHONE_SCREEN = "dim_phone_screen"
     private const val KEY_AUTO_START_ON_CHARGE = "auto_start_on_charge"
+    private const val KEY_LOW_LATENCY_VIDEO = "low_latency_video"
+    private const val KEY_REALTIME_DRAG = "realtime_drag"
+    private const val KEY_ADAPTIVE_AUDIO_BUFFER = "adaptive_audio_buffer"
 
     fun load(context: Context): StreamQualityConfig {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -53,7 +59,10 @@ object QualityPrefs {
             matchBrowserScreen = prefs.getBoolean(KEY_MATCH_BROWSER_SCREEN, true),
             displayDensityDpi = prefs.getInt(KEY_DISPLAY_DENSITY_DPI, 0),
             dimPhoneScreen = prefs.getBoolean(KEY_DIM_PHONE_SCREEN, true),
-            autoStartOnCharge = prefs.getBoolean(KEY_AUTO_START_ON_CHARGE, false)
+            autoStartOnCharge = prefs.getBoolean(KEY_AUTO_START_ON_CHARGE, false),
+            lowLatencyVideo = prefs.getBoolean(KEY_LOW_LATENCY_VIDEO, true),
+            realtimeDrag = prefs.getBoolean(KEY_REALTIME_DRAG, true),
+            adaptiveAudioBuffer = prefs.getBoolean(KEY_ADAPTIVE_AUDIO_BUFFER, true)
         )
     }
 
@@ -70,6 +79,9 @@ object QualityPrefs {
             .putInt(KEY_DISPLAY_DENSITY_DPI, config.displayDensityDpi)
             .putBoolean(KEY_DIM_PHONE_SCREEN, config.dimPhoneScreen)
             .putBoolean(KEY_AUTO_START_ON_CHARGE, config.autoStartOnCharge)
+            .putBoolean(KEY_LOW_LATENCY_VIDEO, config.lowLatencyVideo)
+            .putBoolean(KEY_REALTIME_DRAG, config.realtimeDrag)
+            .putBoolean(KEY_ADAPTIVE_AUDIO_BUFFER, config.adaptiveAudioBuffer)
             .apply()
     }
 }

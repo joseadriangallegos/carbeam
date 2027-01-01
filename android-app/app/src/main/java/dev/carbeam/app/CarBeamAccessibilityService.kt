@@ -4,7 +4,10 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.graphics.Path
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -13,9 +16,22 @@ import kotlin.math.hypot
 
 class CarBeamAccessibilityService : AccessibilityService() {
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val strokeLock = Any()
+
+    // Classic mode (record & dispatch on finger up)
     private val strokePoints = mutableListOf<Pair<Float, Float>>()
     private var strokeStartMs: Long = 0L
+
+    // Real-time continuous drag mode (API 26+ willContinue = true)
+    private var rtActiveStroke: GestureDescription.StrokeDescription? = null
+    private var rtInFlight: Boolean = false
+    private var rtLastX: Float = 0f
+    private var rtLastY: Float = 0f
+    private var rtPendingX: Float = 0f
+    private var rtPendingY: Float = 0f
+    private var rtHasPendingMove: Boolean = false
+    private var rtPendingEnd: Boolean = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -28,10 +44,11 @@ class CarBeamAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        // Nothing to clean up on interrupt.
+        resetRealtimeState()
     }
 
     override fun onDestroy() {
+        resetRealtimeState()
         if (instance === this) {
             instance = null
         }
@@ -39,7 +56,7 @@ class CarBeamAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun handleNormalizedTouch(action: String, nx: Float, ny: Float) {
+    fun handleNormalizedTouch(action: String, nx: Float, ny: Float, realtimeDrag: Boolean = true) {
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val bounds = wm.currentWindowMetrics.bounds
         val maxX = (bounds.width() - 1).coerceAtLeast(1).toFloat()
@@ -48,6 +65,148 @@ class CarBeamAccessibilityService : AccessibilityService() {
         val px = (nx.coerceIn(0f, 1f) * maxX)
         val py = (ny.coerceIn(0f, 1f) * maxY)
 
+        if (realtimeDrag && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            handleRealtimeTouch(action, px, py)
+        } else {
+            handleClassicTouch(action, px, py)
+        }
+    }
+
+    private fun resetRealtimeState() {
+        synchronized(strokeLock) {
+            rtActiveStroke = null
+            rtInFlight = false
+            rtHasPendingMove = false
+            rtPendingEnd = false
+        }
+    }
+
+    private fun handleRealtimeTouch(action: String, px: Float, py: Float) {
+        when (action) {
+            "down" -> {
+                synchronized(strokeLock) {
+                    rtActiveStroke = null
+                    rtInFlight = true
+                    rtLastX = px
+                    rtLastY = py
+                    rtPendingX = px
+                    rtPendingY = py
+                    rtHasPendingMove = false
+                    rtPendingEnd = false
+                }
+                val startPath = Path().apply { moveTo(px, py) }
+                val stroke = GestureDescription.StrokeDescription(startPath, 0L, 18L, true)
+                dispatchRealtimeSegment(stroke, isEnding = false)
+            }
+            "move" -> {
+                var toDispatch: GestureDescription.StrokeDescription? = null
+                synchronized(strokeLock) {
+                    if (rtActiveStroke == null && !rtInFlight) return
+                    rtPendingX = px
+                    rtPendingY = py
+                    rtHasPendingMove = true
+                    if (!rtInFlight && rtActiveStroke != null) {
+                        val dist = hypot(px - rtLastX, py - rtLastY)
+                        if (dist >= 3f) {
+                            val movePath = Path().apply {
+                                moveTo(rtLastX, rtLastY)
+                                lineTo(px, py)
+                            }
+                            toDispatch = rtActiveStroke!!.continueStroke(movePath, 0L, 18L, true)
+                            rtLastX = px
+                            rtLastY = py
+                            rtHasPendingMove = false
+                            rtInFlight = true
+                        }
+                    }
+                }
+                toDispatch?.let { dispatchRealtimeSegment(it, isEnding = false) }
+            }
+            "up", "cancel" -> {
+                var toDispatch: GestureDescription.StrokeDescription? = null
+                synchronized(strokeLock) {
+                    rtPendingX = px
+                    rtPendingY = py
+                    rtPendingEnd = true
+                    if (!rtInFlight && rtActiveStroke != null) {
+                        val endPath = Path().apply {
+                            moveTo(rtLastX, rtLastY)
+                            if (hypot(px - rtLastX, py - rtLastY) >= 2f) {
+                                lineTo(px, py)
+                            }
+                        }
+                        toDispatch = rtActiveStroke!!.continueStroke(endPath, 0L, 16L, false)
+                        rtInFlight = true
+                        rtPendingEnd = false
+                        rtHasPendingMove = false
+                    }
+                }
+                toDispatch?.let { dispatchRealtimeSegment(it, isEnding = true) }
+            }
+        }
+    }
+
+    private fun dispatchRealtimeSegment(
+        stroke: GestureDescription.StrokeDescription,
+        isEnding: Boolean
+    ) {
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        val ok = runCatching {
+            dispatchGesture(
+                gesture,
+                object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        if (isEnding) {
+                            resetRealtimeState()
+                            return
+                        }
+                        var nextStroke: GestureDescription.StrokeDescription? = null
+                        var nextEnding = false
+                        synchronized(strokeLock) {
+                            rtActiveStroke = stroke
+                            if (rtPendingEnd) {
+                                val endPath = Path().apply {
+                                    moveTo(rtLastX, rtLastY)
+                                    if (hypot(rtPendingX - rtLastX, rtPendingY - rtLastY) >= 2f) {
+                                        lineTo(rtPendingX, rtPendingY)
+                                    }
+                                }
+                                nextStroke = stroke.continueStroke(endPath, 0L, 16L, false)
+                                nextEnding = true
+                                rtPendingEnd = false
+                                rtHasPendingMove = false
+                                rtInFlight = true
+                            } else if (rtHasPendingMove && hypot(rtPendingX - rtLastX, rtPendingY - rtLastY) >= 3f) {
+                                val movePath = Path().apply {
+                                    moveTo(rtLastX, rtLastY)
+                                    lineTo(rtPendingX, rtPendingY)
+                                }
+                                nextStroke = stroke.continueStroke(movePath, 0L, 18L, true)
+                                rtLastX = rtPendingX
+                                rtLastY = rtPendingY
+                                rtHasPendingMove = false
+                                rtInFlight = true
+                            } else {
+                                rtInFlight = false
+                            }
+                        }
+                        nextStroke?.let { dispatchRealtimeSegment(it, isEnding = nextEnding) }
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        resetRealtimeState()
+                    }
+                },
+                mainHandler
+            )
+        }.getOrDefault(false)
+
+        if (!ok) {
+            resetRealtimeState()
+        }
+    }
+
+    private fun handleClassicTouch(action: String, px: Float, py: Float) {
         when (action) {
             "down" -> {
                 synchronized(strokeLock) {

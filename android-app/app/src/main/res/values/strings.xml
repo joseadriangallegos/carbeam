@@ -84,4 +84,16 @@
     <string name="btn_cancel">Cancel</string>
     <string name="btn_edit">✎ Edit</string>
     <string name="opt_language">Language</string>
+    <string name="opt_video_latency">Video latency</string>
+    <string name="helper_video_latency">Minimizes browser jitter buffer (playoutDelayHint = 0) for faster response on LAN.</string>
+    <string name="opt_standard">Standard</string>
+    <string name="opt_ultra_low">Ultra-low</string>
+    <string name="opt_touch_drag">Touch drag</string>
+    <string name="helper_touch_drag">Real-time follows your finger live in maps and lists; Classic dispatches the swipe on release.</string>
+    <string name="opt_classic">Classic</string>
+    <string name="opt_realtime">Real-time</string>
+    <string name="opt_audio_buffer">Audio buffer</string>
+    <string name="helper_audio_buffer">Adaptive starts at 60 ms (UDP) for tighter lip-sync and expands automatically if jitter occurs.</string>
+    <string name="opt_audio_stable">Stable (110 ms)</string>
+    <string name="opt_audio_adaptive">Adaptive (60 ms)</string>
 </resources>

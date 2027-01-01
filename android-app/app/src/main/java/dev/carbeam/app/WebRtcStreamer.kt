@@ -251,6 +251,8 @@ class WebRtcStreamer(
                                 put("enabled", audioToBrowserEnabled)
                             })
                             sendLanguage(LanguagePrefs.toWebCode(LanguagePrefs.load(context)))
+                            val perfCfg = QualityPrefs.load(context)
+                            sendPerfConfig(perfCfg.lowLatencyVideo, perfCfg.adaptiveAudioBuffer)
                         }
                     }
                     override fun onMessage(buffer: DataChannel.Buffer) {
@@ -407,6 +409,14 @@ class WebRtcStreamer(
         sendControlJson(JSONObject().apply {
             put("type", "lang")
             put("lang", webLangCode)
+        })
+    }
+
+    fun sendPerfConfig(lowLatencyVideo: Boolean, adaptiveAudioBuffer: Boolean) {
+        sendControlJson(JSONObject().apply {
+            put("type", "perfConfig")
+            put("lowLatencyVideo", lowLatencyVideo)
+            put("adaptiveAudioBuffer", adaptiveAudioBuffer)
         })
     }
 

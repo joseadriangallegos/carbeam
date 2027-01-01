@@ -311,6 +311,9 @@ class MainActivity : ComponentActivity() {
                             val matchScreenChanged = updated.matchBrowserScreen != quality.matchBrowserScreen
                             val densityChanged = updated.displayDensityDpi != quality.displayDensityDpi
                             val dimScreenChanged = updated.dimPhoneScreen != quality.dimPhoneScreen
+                            val perfChanged = updated.lowLatencyVideo != quality.lowLatencyVideo ||
+                                updated.realtimeDrag != quality.realtimeDrag ||
+                                updated.adaptiveAudioBuffer != quality.adaptiveAudioBuffer
                             if (audioChanged && updated.audioToBrowser) {
                                 val hasRec = ContextCompat.checkSelfPermission(
                                     this,
@@ -349,6 +352,9 @@ class MainActivity : ComponentActivity() {
                             }
                             if (dimScreenChanged) {
                                 notifyDimPhoneScreen(updated.dimPhoneScreen)
+                            }
+                            if (perfChanged) {
+                                notifyPerfConfig()
                             }
                         },
                         onLaunchApp = { pkg -> launchPackage(pkg) },
@@ -538,6 +544,14 @@ class MainActivity : ComponentActivity() {
         val intent = Intent(this, CarBeamService::class.java).apply {
             action = CarBeamService.ACTION_UPDATE_LANGUAGE
             putExtra(CarBeamService.EXTRA_LANGUAGE_CODE, LanguagePrefs.toWebCode(tag))
+        }
+        startService(intent)
+    }
+
+    private fun notifyPerfConfig() {
+        if (!ServerStateHolder.state.value.isStreaming) return
+        val intent = Intent(this, CarBeamService::class.java).apply {
+            action = CarBeamService.ACTION_UPDATE_PERF_CONFIG
         }
         startService(intent)
     }
@@ -1712,9 +1726,23 @@ private fun QualityAndOrientationCard(
             )
             SegmentedOption(
                 label = stringResource(R.string.opt_bitrate),
-                options = listOf(1.0f to "1 Mbps", 1.5f to "1.5 Mbps", 2.5f to "2.5 Mbps", 4.0f to "4 Mbps"),
+                options = listOf(1.5f to "1.5 Mbps", 2.5f to "2.5 Mbps", 4.0f to "4 Mbps", 6.0f to "6 Mbps"),
                 selected = quality.bitRateMbps,
                 onSelect = { onQualityChange(quality.copy(bitRateMbps = it)) }
+            )
+            SegmentedOption(
+                label = stringResource(R.string.opt_video_latency),
+                helper = stringResource(R.string.helper_video_latency),
+                options = listOf(false to stringResource(R.string.opt_standard), true to stringResource(R.string.opt_ultra_low)),
+                selected = quality.lowLatencyVideo,
+                onSelect = { onQualityChange(quality.copy(lowLatencyVideo = it)) }
+            )
+            SegmentedOption(
+                label = stringResource(R.string.opt_touch_drag),
+                helper = stringResource(R.string.helper_touch_drag),
+                options = listOf(false to stringResource(R.string.opt_classic), true to stringResource(R.string.opt_realtime)),
+                selected = quality.realtimeDrag,
+                onSelect = { onQualityChange(quality.copy(realtimeDrag = it)) }
             )
             SegmentedOption(
                 label = stringResource(R.string.opt_audio_output),
@@ -1734,6 +1762,13 @@ private fun QualityAndOrientationCard(
                 ),
                 selected = quality.audioQuality,
                 onSelect = { onQualityChange(quality.copy(audioQuality = it)) }
+            )
+            SegmentedOption(
+                label = stringResource(R.string.opt_audio_buffer),
+                helper = stringResource(R.string.helper_audio_buffer),
+                options = listOf(false to stringResource(R.string.opt_audio_stable), true to stringResource(R.string.opt_audio_adaptive)),
+                selected = quality.adaptiveAudioBuffer,
+                onSelect = { onQualityChange(quality.copy(adaptiveAudioBuffer = it)) }
             )
             SegmentedOption(
                 label = stringResource(R.string.opt_screen),

@@ -84,4 +84,16 @@
     <string name="btn_cancel">Avbryt</string>
     <string name="btn_edit">✎ Rediger</string>
     <string name="opt_language">Språk</string>
+    <string name="opt_video_latency">Videoforsinkelse</string>
+    <string name="helper_video_latency">Minimerer nettleserens buffer (playoutDelayHint = 0) for raskest respons over LAN.</string>
+    <string name="opt_standard">Standard</string>
+    <string name="opt_ultra_low">Ultra-lav</string>
+    <string name="opt_touch_drag">Berøringsdra</string>
+    <string name="helper_touch_drag">Sanntid følger fingeren live i kart og lister; Klassisk sender sveipet når du slipper.</string>
+    <string name="opt_classic">Klassisk</string>
+    <string name="opt_realtime">Sanntid</string>
+    <string name="opt_audio_buffer">Lydbuffer</string>
+    <string name="helper_audio_buffer">Adaptiv starter på 60 ms (UDP) for bedre synk og øker automatisk ved jitter.</string>
+    <string name="opt_audio_stable">Stabil (110 ms)</string>
+    <string name="opt_audio_adaptive">Adaptiv (60 ms)</string>
 </resources>

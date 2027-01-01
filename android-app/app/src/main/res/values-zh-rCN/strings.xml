@@ -84,4 +84,16 @@
     <string name="btn_cancel">取消</string>
     <string name="btn_edit">✎ 编辑</string>
     <string name="opt_language">语言</string>
+    <string name="opt_video_latency">视频延迟</string>
+    <string name="helper_video_latency">将浏览器抖动缓冲降至最低 (playoutDelayHint = 0)，在局域网下获得更快响应。</string>
+    <string name="opt_standard">标准</string>
+    <string name="opt_ultra_low">超低延迟</string>
+    <string name="opt_touch_drag">触控拖动</string>
+    <string name="helper_touch_drag">实时模式在地图和列表中随手指即时滑动；经典模式在松手后触发滑动。</string>
+    <string name="opt_classic">经典</string>
+    <string name="opt_realtime">实时</string>
+    <string name="opt_audio_buffer">音频缓冲</string>
+    <string name="helper_audio_buffer">自适应模式以 60 ms (UDP) 启动提升音画同步，并在出现抖动时自动扩大缓冲。</string>
+    <string name="opt_audio_stable">稳定 (110 ms)</string>
+    <string name="opt_audio_adaptive">自适应 (60 ms)</string>
 </resources>
