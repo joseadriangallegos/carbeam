@@ -48,7 +48,7 @@ The signaling function (`functions/api/signal.js`) stores 60-second ephemeral pa
 ## Step 4 — Enter Your Portal URL in the CarBeam Android App
 
 1. Open **CarBeam** on your Android phone → **⚙ Settings**.
-2. Tap the **Portal web (toca para editar)** box.
+2. Tap the **Web portal (tap to edit)** box.
 3. Paste your Cloudflare Pages URL (e.g. `https://my-carbeam.pages.dev`) and tap **Save**.
 4. Tap **New Code**, open `https://my-carbeam.pages.dev` in your car/tablet browser, and enter the 6-character pairing code!
 
@@ -63,13 +63,13 @@ If you prefer a short memorable URL like `https://carbeam.yourdomain.com`:
 
 ---
 
-## Optional: Self-Hosted TURNS `:443` Fallback (Only Needed for Non-Rooted Tesla)
+## Optional: TURNS `:443` Relay (Only Required for Non-Rooted Tesla)
 
-- If your Android phone is **rooted with Magisk**, CarBeam connects directly over **Pure LAN P2P** in the Tesla (`● LIVE · LAN`) and **does not need a TURN server**.
-- If your Android phone is **NOT rooted** and you want to use it in a Tesla (whose browser blocks direct RFC1918 LAN IPs), you can point CarBeam to your own `coturn` server over TLS port `443` by adding two **Production Environment Variables** under **Settings → Environment variables**:
-  - `COTURN_HOST` = `turn.yourdomain.com`
-  - `COTURN_SECRET` = `<your-coturn-static-auth-secret>`
-  - *(Optional)* `COTURN_TLS_PORT` = `443` (default)
+- **iPad / PC / Tablet (with or without root):** Always connects directly over **Pure LAN P2P** — **no TURN server needed**.
+- **Tesla WITH Root (Magisk):** CarBeam automatically enables **Pure Local LAN P2P (`● LIVE · LAN`)** directly over the phone's Hotspot — **no TURN server needed** and **zero cellular data used for video/audio**.
+- **Tesla WITHOUT Root:** Tesla's browser blocks direct connections to private RFC1918 Hotspot IPs (`192.168.x.x` / `10.x.x.x`), so you **must** configure a TURN relay over TLS port `443` by adding environment variables under **Settings → Environment variables**:
+  - **Self-hosted `coturn`:** `COTURN_HOST` (`turn.yourdomain.com`), `COTURN_SECRET` (`<static-auth-secret>`), and optionally `COTURN_TLS_PORT` (`443`).
+  - **Or Cloudflare Calls TURN:** `TURN_KEY_ID` and `TURN_API_TOKEN`.
 - Retry the deployment once after adding environment variables.
 
 ---

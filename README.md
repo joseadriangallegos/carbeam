@@ -53,6 +53,11 @@ CarBeam works out of the box on stock Android, and automatically unlocks extra s
 | **Split-Screen App Pairs** | Single-screen apps | **One-tap split-screen pairs** (`Waze + Music`, etc.) alongside normal single-screen apps |
 | **OLED Screen Dimming** | Normal brightness | **Dims physical screen to 1/255** while projecting (full-brightness capture, auto-restored on disconnect) |
 
+> **Why Root is strongly recommended for Tesla (Pure LAN vs. TURN):**
+> - **iPad / PC / Tablet:** Always runs **100% direct LAN P2P** with **no root** and **no TURN server**.
+> - **Tesla without Root:** Tesla's browser blocks direct connections to private RFC1918 Hotspot IPs (`192.168.x.x` / `10.x.x.x`), so **a non-rooted phone requires a TURN `:443` relay server** (extra setup, higher latency, and cellular data usage for video).
+> - **Tesla with Root (Magisk):** CarBeam automatically binds non-RFC1918 addresses on the Hotspot interface, unlocking **100% Pure Local LAN P2P (`< 15 ms`) with ZERO TURN servers and ZERO cellular video traffic**—which is why a dedicated rooted secondary car phone is the recommended setup ([`docs/ROOT_MODE.md`](docs/ROOT_MODE.md)).
+
 > **Note on DRM apps:** CarBeam strictly respects Android's `FLAG_SECURE` / Widevine DRM protections and does not bypass streaming platform copy protection.
 
 ---
