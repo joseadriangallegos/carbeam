@@ -89,5 +89,4 @@ To keep **CarBeam** 100% clean-room, free, and MIT-licensed—without extracting
 ---
 
 ## 3. Future Backlog (Post-v1.0)
-- **Optional external dongle bridge (Linux / Raspberry Pi + Carlinkit CPC200-CCPA):** For users who also want official wired/wireless Apple CarPlay or Android Auto proxied into the same `web-client/` interface.
 - **Long-drive resilience:** Automated telemetry and reconnect stress-testing across tunnels, cellular handoffs, and thermal conditions on wireless car chargers.
