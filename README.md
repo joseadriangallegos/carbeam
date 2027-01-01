@@ -17,6 +17,11 @@
 
 CarBeam turns any Android phone into a wireless car-cockpit host that streams directly to your **Tesla browser** (Park &amp; Drive), **iPad**, or any modern Chromium/Safari browser—with **no dongles**, **no paid subscriptions**, and **no proprietary protocol keys**.
 
+<p align="center">
+  <img src="docs/screenshots/apps-grid.png" alt="CarBeam Apps Grid" width="49%" />
+  <img src="docs/screenshots/settings.png" alt="CarBeam Settings &amp; Language Selector" width="49%" />
+</p>
+
 ---
 
 ## Highlights
@@ -92,6 +97,18 @@ Open **CarBeam** and go to the **⚙ Settings** tab at the bottom:
 - [`docs/SETUP_ANDROID.md`](docs/SETUP_ANDROID.md) — Android permissions, ADB install, PWA setup, and desktop Chrome testing.
 - [`docs/ROOT_MODE.md`](docs/ROOT_MODE.md) — Optional Magisk root guide + **Dedicated Car Phone + Daily iPhone/Android setup** (3-link Wi-Fi/Bluetooth architecture & iOS Shortcuts Hotspot auto-wake).
 - [`ROADMAP.md`](ROADMAP.md) — Project milestones, architecture decisions, and future backlog.
+
+---
+
+## Troubleshooting (FAQ)
+
+| Issue | Fix |
+| :--- | :--- |
+| **Accessibility toggle is grayed out ("Restricted setting")** | On Android 13+, open **Android Settings → Apps → CarBeam → ⋮ (top-right) → Allow restricted settings**, then enable **CarBeam** in Accessibility. |
+| **Tesla disconnects when shifting into Drive (`D`)** | In your Tesla's Wi-Fi settings for the phone's Hotspot, check **"Remain connected in Drive"**. |
+| **Tesla stays stuck on `ICE: checking`** | Tesla's browser blocks direct RFC1918 LAN IPs (`192.168.x.x`). Either root the car phone with Magisk (automatic pure-LAN mode) or configure an optional TURNS `:443` relay in [`docs/SELF_HOST_PORTAL.md`](docs/SELF_HOST_PORTAL.md). |
+| **Black screen when browser connects** | The phone is locked behind a PIN/lockscreen. Unlock it once, or on a dedicated car phone (with no personal accounts/cards) set **Screen lock → None**. |
+| **YouTube / Spotify audio doesn't play in browser** | Stock Android restricts `AudioPlaybackCapture` for some media apps. Rooting with Magisk automatically unlocks 100% system audio (`REMOTE_SUBMIX`) + phone speaker mute. |
 
 ---
 
