@@ -40,4 +40,44 @@ CarBeam works without root on stock Android, but rooting a **dedicated secondary
    ```
 5. **Grant Superuser Access to CarBeam:**
    - Install and open **CarBeam**, start projection once, and tap **Grant** when Magisk prompts for root access.
-   - From that point on, CarBeam detects root automatically and enables LAN mode, `REMOTE_SUBMIX` audio, auto-viewport (`wm size`), and deterministic rotation with zero manual commands.
+   - From that point on, CarBeam detects root automatically and enables LAN mode, `REMOTE_SUBMIX` audio, auto-viewport (`wm size`), DPI scaling, split-screen pairs, OLED dimming, and deterministic rotation with zero manual commands.
+
+---
+
+## Recommended Daily Setup: Dedicated Car Phone + Your Primary Phone (iPhone / Android)
+
+The cleanest way to run CarBeam every day—without touching your primary phone's banking apps, Google Wallet, or Apple ecosystem—is to keep a **dedicated rooted secondary Android phone** in the car's center console while keeping your **primary phone** (iPhone or Android) in your pocket.
+
+### How the 3 Wireless Links Work Together
+
+```text
+  [ Primary Phone (iPhone / Android) ]
+     │                           │
+     │ Bluetooth                 │ Personal Hotspot (Internet)
+     │ (Calls + Phone Key)       ▼
+     │                  [ Dedicated Rooted Android (CarBeam) ]
+     │                           │
+     │                           │ Wi-Fi Hotspot (Local LAN P2P)
+     ▼                           ▼
+  [              Tesla / Car Screen (Browser)                ]
+```
+
+1. **Car Bluetooth ↔ Primary Phone:** Keep your daily iPhone or Android paired to the car's Bluetooth as usual for hands-free phone calls, messages, and Tesla Phone Key.
+2. **Car Wi-Fi ↔ CarBeam Phone's Hotspot:** Connect your Tesla's Wi-Fi to the CarBeam Android phone's Hotspot (*make sure **"Remain connected in Drive"** is checked in the Tesla's Wi-Fi settings!*). All video, touch, and Hi-Fi browser audio travel directly over this local LAN link while the CarBeam phone's speaker stays muted.
+3. **Internet for the CarBeam Phone (Waze, Spotify, etc.):**
+   - **Option A — Dedicated SIM / eSIM (Simplest):** Put a cheap data-only SIM/eSIM in the CarBeam phone so it always has its own internet.
+   - **Option B — Zero Extra SIM (Wi-Fi Sharing / Repeater):** Most modern Pixels and Android phones can stay connected to an upstream Wi-Fi network *while simultaneously* broadcasting their own Hotspot. Connect the CarBeam phone's Wi-Fi to your **primary phone's Personal Hotspot** so apps like Waze and Spotify get internet without a second SIM!
+
+### Pro Tip for iPhone Users: Auto-Wake Personal Hotspot (iOS Shortcuts)
+
+iOS hides its Personal Hotspot SSID after a few minutes of inactivity, so the car phone won't see it until you toggle Hotspot off and on again. You can automate this in 30 seconds with the built-in **Apple Shortcuts** app on your iPhone:
+
+1. Open **Shortcuts → Automation → `+` → Bluetooth**.
+2. Choose your car's Bluetooth device (e.g. **Tesla**), select **Is Connected**, and choose **Run Immediately** *(turn off "Notify When Run")*.
+3. Add these actions:
+   - **Set Personal Hotspot** → **Turn Off**
+   - **Wait** → `1 second`
+   - **Set Personal Hotspot** → **Turn On**
+4. On your CarBeam Android phone, enable **CarBeam → ⚙ Settings → Auto-start on charge** and **Phone brightness while projecting → Dim**, and set **Screen lock → None** *(only on a dedicated car phone with no personal accounts or payment methods)*.
+
+Now getting into the car is completely hands-free: your iPhone connects to Tesla Bluetooth → wakes its Personal Hotspot → the CarBeam phone gets internet and opens CarBeam automatically on the wireless charger → tap your Tesla browser bookmark and drive!

@@ -90,7 +90,7 @@ Open **CarBeam** and go to the **⚙ Settings** tab at the bottom:
 
 - [`docs/SELF_HOST_PORTAL.md`](docs/SELF_HOST_PORTAL.md) — Step-by-step Cloudflare Pages + KV deployment guide (free `*.pages.dev` URL, optional custom domain, and optional TURN fallback).
 - [`docs/SETUP_ANDROID.md`](docs/SETUP_ANDROID.md) — Android permissions, ADB install, PWA setup, and desktop Chrome testing.
-- [`docs/ROOT_MODE.md`](docs/ROOT_MODE.md) — Optional Magisk root guide for pure-LAN Tesla projection, `REMOTE_SUBMIX` audio, and auto-viewport.
+- [`docs/ROOT_MODE.md`](docs/ROOT_MODE.md) — Optional Magisk root guide + **Dedicated Car Phone + Daily iPhone/Android setup** (3-link Wi-Fi/Bluetooth architecture & iOS Shortcuts Hotspot auto-wake).
 - [`ROADMAP.md`](ROADMAP.md) — Project milestones, architecture decisions, and future backlog.
 
 ---
