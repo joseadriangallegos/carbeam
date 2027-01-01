@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-tests:
+    name: Web, Signaling & PWA Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Node.js unit tests
+        run: node --test tests/*.test.mjs
+
+  android-ci:
+    name: Android Unit Tests & APK Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x android-app/gradlew
+
+      - name: Run Kotlin JVM unit tests
+        working-directory: android-app
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Build Debug APK
+        working-directory: android-app
+        env:
+          PORTAL_URL: ${{ secrets.CARBEAM_PORTAL_URL }}
+        run: |
+          if [ -n "$PORTAL_URL" ]; then
+            ./gradlew assembleDebug -PCARBEAM_PORTAL_URL="$PORTAL_URL" --no-daemon
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: carbeam-debug-apk
+          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+  release:
+    name: Attach APK to GitHub Release
+    needs: [web-tests, android-ci]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download built APK
+        uses: actions/download-artifact@v4
+        with:
+          name: carbeam-debug-apk
+          path: dist
+
+      - name: Rename APK for release
+        run: mv dist/app-debug.apk "dist/carbeam-${GITHUB_REF_NAME}.apk"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/carbeam-*.apk
+          generate_release_notes: true

@@ -1,0 +1,122 @@
+<p align="center">
+  <img src="web-client/icons/icon-512.png" alt="CarBeam Logo" width="120" height="120" />
+</p>
+
+<h1 align="center">CarBeam</h1>
+
+<p align="center">
+  <strong>Free, open-source, zero-hardware Android screen projection &amp; touch control for Tesla &amp; car browsers over local WebRTC P2P.</strong>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
+  <a href="android-app/"><img src="https://img.shields.io/badge/Android-10%2B%20(API%2029%2B)-3DDC84?logo=android&logoColor=white" alt="Android 10+" /></a>
+  <a href="web-client/"><img src="https://img.shields.io/badge/Transport-WebRTC%20P2P-0EA5E9" alt="WebRTC P2P" /></a>
+  <a href="web-client/manifest.webmanifest"><img src="https://img.shields.io/badge/Web%20Client-Installable%20PWA-2563EB" alt="Installable PWA" /></a>
+</p>
+
+CarBeam turns any Android phone into a wireless car-cockpit host that streams directly to your **Tesla browser** (Park &amp; Drive), **iPad**, or any modern Chromium/Safari browser—with **no dongles**, **no paid subscriptions**, and **no proprietary protocol keys**.
+
+---
+
+## Highlights
+
+- **100% Local LAN P2P Video &amp; Touch (WebRTC):** Hardware-accelerated H.264 streaming via `MediaProjection` + `VirtualDisplay`, rendered directly onto `<canvas>` via `MediaStreamTrackProcessor` on Chromium/Tesla for uninterrupted **Drive-mode** operation (verified over 50+ km with Waze + music), with LAN-first negotiation (10 s) and optional self-hosted TURNS `:443` fallback.
+- **Bidirectional Touch Control:** Full tap, drag, scroll, and long-press injection via Android `AccessibilityService` (`dispatchGesture`).
+- **Hi-Fi System Audio to Browser (`AudioWorklet`):**
+  - Optional **Phone | Browser** audio routing synced two-way with the web dock (`🔊 / 🔇`).
+  - **3 live-switchable quality levels:** `1 · Low` (24 kHz mono IMA-ADPCM, ~96 kbps), `2 · Medium` (48 kHz mono IMA-ADPCM, ~192 kbps), and `3 · Maximum` (48 kHz stereo 16-bit lossless PCM, ~1.5 Mbps).
+  - Real-time `AudioWorklet` ring buffer with linear resampling and adaptive clock-drift compensation for glitch-free playback.
+- **Auto-Viewport, Live DPI Scaling &amp; Split-Screen App Pairs:** Automatically adapts the phone's aspect ratio (`wm size`), rotation (`Auto` | `Landscape` | `Portrait`), and UI density (`Normal` | `Medium 280` | `Compact 230`) to fill the browser stage with zero black bars, plus one-tap **Split-Screen App Pairs** (e.g. `Waze + Music`) in **★ Favorites**—all cleanly reset on disconnect.
+- **Thermal &amp; Car-Ready Cockpit:** Automatic physical OLED screen dimming while projecting (keeps the phone cool on wireless car chargers), live battery &amp; temperature telemetry (`⚡% · °C`) in the web dock, optional auto-start on charger, true immersive fullscreen, keep-screen-awake across all apps, and automatic wake-on-connect.
+- **Installable PWA &amp; Universal APK:** Standalone fullscreen web app (`manifest.webmanifest`, `sw.js`, resize-aware splash screen) + editable **Portal URL** right inside Android Settings so you can download the prebuilt APK from **GitHub Releases** without compiling anything.
+- **9 Languages Included:** Automatic locale detection + live in-app **Language selector** synced to the car browser (`English`, `Español`, `Français`, `Deutsch`, `Italiano`, `Português`, `Nederlands`, `Norsk`, `中文`).
+- **Privacy First:** Pairing uses a 256-bit device secret and 60-second one-time pairing codes. Only tiny (~2 KB) SDP/ICE signaling messages touch your own Cloudflare Pages portal; video, audio, and touch stay P2P.
+
+---
+
+## Standard vs. Root Mode
+
+CarBeam works out of the box on stock Android, and automatically unlocks extra system capabilities if Magisk root is available (root-only options are clearly badged in Settings):
+
+| Capability | Stock Android (No Root) | Rooted Android (Magisk) |
+| :--- | :--- | :--- |
+| **iPad / PC / Tablet over Hotspot** | Direct LAN P2P | Direct LAN P2P |
+| **Tesla Browser over Hotspot** | Requires optional TURNS `:443` fallback *(Tesla blocks RFC1918 LAN IPs)* | **Direct Pure LAN P2P** *(injects `100.64.0.1` / `240.3.3.3` on Hotspot interface)* |
+| **Browser Audio Routing** | `AudioPlaybackCapture` *(compatible apps)* | **100% System Audio (`REMOTE_SUBMIX`)** + automatic phone speaker mute &amp; 100% digital headroom |
+| **Browser Viewport &amp; DPI Scaling** | Native phone aspect ratio &amp; DPI | **Exact edge-to-edge match** (`wm size` + `wm density` + `noCutout`, auto-reset on disconnect) |
+| **Split-Screen App Pairs** | Single-screen apps | **One-tap split-screen pairs** (`Waze + Music`, etc.) alongside normal single-screen apps |
+| **OLED Screen Dimming** | Normal brightness | **Dims physical screen to 1/255** while projecting (full-brightness capture, auto-restored on disconnect) |
+
+> **Note on DRM apps:** CarBeam strictly respects Android's `FLAG_SECURE` / Widevine DRM protections and does not bypass streaming platform copy protection.
+
+---
+
+## Quick Start (No Coding Required — 3 Minutes)
+
+### 1. Deploy Your Own Free Web Portal (No Custom Domain Needed!)
+
+Every user hosts their own private signaling portal on **Cloudflare Pages** (**100% free, no credit card, and no custom domain required** — Cloudflare automatically gives you a permanent, trusted HTTPS URL like `https://<your-project>.pages.dev`; binding a custom domain is completely optional).
+
+> **Why a free HTTPS URL instead of a local IP (`http://192.168.x.x`)?** Modern car and tablet browsers (Tesla Chromium, Safari/iPadOS) require a trusted **HTTPS Secure Context** to enable `AudioWorklet` (real-time Hi-Fi browser audio) and PWA installation, and hotspot IPs change between sessions. Your `*.pages.dev` portal only handles the tiny (~2 KB) WebRTC handshake—all video, audio, and touch traffic stays **direct P2P over your local Wi-Fi Hotspot**.
+
+👉 **Follow the step-by-step guide: [`docs/SELF_HOST_PORTAL.md`](docs/SELF_HOST_PORTAL.md)**
+
+### 2. Install the CarBeam APK
+
+- **Easiest:** Download the latest `carbeam-v*.apk` from the **[GitHub Releases](../../releases)** page and install it on your Android phone (Android 10+ / API 29+).
+- **Or build from source** (requires JDK 17 + Android SDK 35):
+  ```bash
+  cd android-app
+  ./gradlew assembleDebug
+  ```
+
+### 3. Configure Portal URL &amp; Pair
+
+1. Open **CarBeam → ⚙ Settings** on your Android phone:
+   - Tap the **Portal URL** field and paste your Cloudflare Pages URL (e.g. `https://my-carbeam.pages.dev`).
+   - Enable **Touch Control** (Accessibility) and **Display over other apps**.
+   - Tap **Start Projection**.
+2. Connect your **Tesla** (enable *"Remain connected in Drive"* in the Tesla's Wi-Fi settings!) or **iPad** to your phone's **Wi-Fi Hotspot**.
+3. Open your portal URL in the car browser and enter the 6-character code from **CarBeam → ⚙ Settings → Pair Browser**.
+
+---
+
+## Documentation
+
+- [`docs/SELF_HOST_PORTAL.md`](docs/SELF_HOST_PORTAL.md) — Step-by-step Cloudflare Pages + KV deployment guide (free `*.pages.dev` URL, optional custom domain, and optional TURN fallback).
+- [`docs/SETUP_ANDROID.md`](docs/SETUP_ANDROID.md) — Android permissions, ADB install, PWA setup, and desktop Chrome testing.
+- [`docs/ROOT_MODE.md`](docs/ROOT_MODE.md) — Optional Magisk root guide for pure-LAN Tesla projection, `REMOTE_SUBMIX` audio, and auto-viewport.
+- [`ROADMAP.md`](ROADMAP.md) — Project milestones, architecture decisions, and future backlog.
+
+---
+
+## Architecture
+
+```text
++----------------------------------------------------------------------+
+|  Android Host (Kotlin + Jetpack Compose + ForegroundService)         |
+|    ├── MediaProjection + VirtualDisplay (hardware H.264, 250ms keep) |
+|    ├── WebRtcStreamer (libwebrtc + control & audio DataChannels)     |
+|    ├── CarBeamAudioCapturer (48 kHz stereo REMOTE_SUBMIX / fallback) |
+|    ├── AccessibilityService (normalized touch -> dispatchGesture)    |
+|    ├── RootLanHelper / RootDisplayHelper / RootPowerHelper / Split   |
+|    └── 256-bit device secret + 60s one-time pairing codes            |
++----------------------------------+-----------------------------------+
+                                   |
+     SDP/ICE Signaling (~2 KB)     |    Video + Audio + Touch (WebRTC)
+     Your Cloudflare Pages + KV    |    LAN-first P2P (optional TURNS)
+                                   ▼
++----------------------------------------------------------------------+
+|  Car / Tablet Browser (Tesla Chromium / Safari iPadOS / Desktop)     |
+|    ├── <canvas> MediaStreamTrackProcessor (Drive-safe) / <video>     |
+|    ├── Real-time AudioWorklet ring buffer (48 kHz stereo Hi-Fi)      |
+|    └── Unified dock (clock, LIVE LAN, battery/temp, audio, tabs)     |
++----------------------------------------------------------------------+
+```
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).

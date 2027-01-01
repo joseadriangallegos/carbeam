@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070a0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CarBeam" />
+  <title>CarBeam</title>
+  <link rel="manifest" href="/manifest.webmanifest?v=33" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg?v=33" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=33" />
+  <link rel="stylesheet" href="/style.css?v=33" />
+</head>
+<body>
+  <main class="stage">
+    <video id="aaVideo" autoplay playsinline muted></video>
+    <canvas id="aaCanvas" class="hidden"></canvas>
+
+    <!-- Pairing modal (shown only once per browser until paired) -->
+    <div class="overlay hidden" id="pairOverlay">
+      <img src="/icon.svg?v=33" alt="CarBeam" class="pair-logo" />
+      <h2 data-i18n="pair_title">Pair CarBeam</h2>
+      <p data-i18n-html="pair_desc">On your phone open <strong>CarBeam → Settings → Pair Browser</strong> and enter the temporary code:</p>
+      <form id="pairForm" class="pair-form" autocomplete="off">
+        <input
+          id="pairInput"
+          type="text"
+          maxlength="6"
+          placeholder="ABC123"
+          spellcheck="false"
+          required
+        />
+        <button type="submit" class="btn-primary" data-i18n="btn_pair">Pair</button>
+      </form>
+      <p class="error-text hidden" id="pairError"></p>
+      <p class="hint" data-i18n="pair_hint">Direct local P2P connection over your phone Wi-Fi Hotspot.</p>
+    </div>
+
+    <!-- Full-stage automotive splash screen while connecting -->
+    <div class="splash-overlay" id="statusOverlay">
+      <div class="splash-content">
+        <div class="splash-emblem">
+          <span class="splash-ring splash-ring-1"></span>
+          <span class="splash-ring splash-ring-2"></span>
+          <img src="/icon.svg?v=33" alt="CarBeam" class="splash-logo" />
+        </div>
+        <h1 class="splash-title">CarBeam</h1>
+        <div class="splash-bar"><span class="splash-bar-fill"></span></div>
+        <p class="splash-status" id="statusText" data-i18n="splash_connecting">Connecting over local P2P...</p>
+        <p class="splash-hint" data-i18n="splash_hint">Make sure you are connected to your phone Wi-Fi Hotspot with CarBeam projecting.</p>
+        <div class="overlay-actions">
+          <button id="btnRetry" class="btn-primary" data-i18n="btn_retry">Retry</button>
+          <button id="btnUnpair" class="btn-ghost" data-i18n="btn_unpair">Switch phone</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="dock">
+    <div class="dock-left">
+      <div class="clock-block">
+        <span class="clock-time" id="clockTime">--:--</span>
+        <span class="clock-date" id="clockDate">---</span>
+      </div>
+      <div class="live-pill" id="livePill">
+        <span class="live-dot" id="liveDot"></span>
+        <span id="liveText" data-i18n="standby">STANDBY</span>
+      </div>
+      <div class="telemetry-pill hidden" id="telemetryPill" data-i18n-title="telemetry_title" title="Phone battery and temperature">
+        <span id="telemetryText">--% · --°C</span>
+      </div>
+    </div>
+    <div class="dock-right">
+      <button class="dock-btn hidden" id="btnInstallPwa" data-i18n="btn_install">⬇ Install</button>
+      <button class="dock-btn dock-btn-icon" id="btnAudioMute">🔇</button>
+      <button class="dock-btn dock-btn-primary" id="btnFavorites" data-i18n="btn_favorites">★ Favorites</button>
+      <button class="dock-btn" id="btnAll" data-i18n="btn_apps">⊞ Apps</button>
+      <button class="dock-btn" id="btnSettings" data-i18n="btn_settings">⚙ Settings</button>
+    </div>
+  </footer>
+
+  <script src="/i18n.js?v=33"></script>
+  <script src="/app.js?v=33"></script>
+</body>
+</html>
