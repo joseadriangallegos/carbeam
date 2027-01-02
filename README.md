@@ -18,8 +18,21 @@
 CarBeam turns any Android phone into a wireless car-cockpit host that streams directly to your **Tesla browser** (Park &amp; Drive), **iPad**, or any modern Chromium/Safari browser—with **no dongles**, **no paid subscriptions**, and **no proprietary protocol keys**.
 
 <p align="center">
-  <img src="docs/screenshots/apps-grid.png" alt="CarBeam Apps Grid" width="49%" />
-  <img src="docs/screenshots/settings.png" alt="CarBeam Settings &amp; Language Selector" width="49%" />
+  <img src="docs/screenshots/demo.gif" alt="CarBeam 15-Second Demo in 16-Inch Tesla Viewport" width="88%" />
+</p>
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/waze-16inch.png" alt="CarBeam — Dark-Mode Waze on 16-Inch Tesla Screen" width="49%" />
+  <img src="docs/screenshots/split-screen-waze-ytm.png" alt="CarBeam — Split-Screen Waze + YouTube Music" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/maps-16inch.png" alt="CarBeam — Google Maps Fullscreen 16-Inch Cockpit" width="49%" />
+  <img src="docs/screenshots/apps-grid.png" alt="CarBeam — Apps Launcher Grid" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="CarBeam — Settings &amp; 9-Language Selector" width="68%" />
 </p>
 
 ---
