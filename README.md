@@ -39,7 +39,7 @@ CarBeam turns any Android phone into a wireless car-cockpit host that streams di
 
 ## Highlights
 
-- **100% Local LAN P2P Video &amp; Touch (WebRTC):** Hardware-accelerated H.264 streaming via `MediaProjection` + `VirtualDisplay`, rendered directly onto `<canvas>` via `MediaStreamTrackProcessor` on Chromium/Tesla for uninterrupted **Drive-mode** operation (verified over 50+ km with Waze + music), with LAN-first negotiation (10 s) and optional self-hosted TURNS `:443` fallback.
+- **Low-Latency WebRTC P2P Video &amp; Touch *(100% Local LAN on rooted smartphones &amp; tablets)*:** Hardware-accelerated H.264 streaming via `MediaProjection` + `VirtualDisplay`, rendered directly onto `<canvas>` via `MediaStreamTrackProcessor` on Chromium/Tesla for uninterrupted **Drive-mode** operation (verified over 50+ km with Waze + music), with LAN-first negotiation (10 s) and optional self-hosted TURNS `:443` fallback for non-rooted Tesla setups.
 - **Bidirectional Touch Control:** Full tap, drag, scroll, and long-press injection via Android `AccessibilityService` (`dispatchGesture`).
 - **Hi-Fi System Audio to Browser (`AudioWorklet`):**
   - Optional **Phone | Browser** audio routing synced two-way with the web dock (`🔊 / 🔇`).
