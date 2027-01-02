@@ -45,22 +45,36 @@ jobs:
         working-directory: android-app
         run: ./gradlew testDebugUnitTest --no-daemon
 
-      - name: Build Debug APK
+      - name: Build APK (Signed Release if keystore secret is configured, else Debug)
         working-directory: android-app
         env:
           PORTAL_URL: ${{ secrets.CARBEAM_PORTAL_URL }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          CARBEAM_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          CARBEAM_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          CARBEAM_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          GRADLE_ARGS="--no-daemon"
           if [ -n "$PORTAL_URL" ]; then
-            ./gradlew assembleDebug -PCARBEAM_PORTAL_URL="$PORTAL_URL" --no-daemon
+            GRADLE_ARGS="-PCARBEAM_PORTAL_URL=$PORTAL_URL $GRADLE_ARGS"
+          fi
+          mkdir -p build/ci-apk
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/carbeam-release.jks
+            export CARBEAM_KEYSTORE_PATH="/tmp/carbeam-release.jks"
+            ./gradlew assembleRelease $GRADLE_ARGS
+            cp app/build/outputs/apk/release/app-release.apk build/ci-apk/carbeam.apk
+            rm -f /tmp/carbeam-release.jks
           else
-            ./gradlew assembleDebug --no-daemon
+            ./gradlew assembleDebug $GRADLE_ARGS
+            cp app/build/outputs/apk/debug/app-debug.apk build/ci-apk/carbeam.apk
           fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: carbeam-debug-apk
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          name: carbeam-apk
+          path: android-app/build/ci-apk/carbeam.apk
           retention-days: 14
 
   release:
@@ -81,11 +95,11 @@ jobs:
       - name: Download built APK
         uses: actions/download-artifact@v4
         with:
-          name: carbeam-debug-apk
+          name: carbeam-apk
           path: dist
 
       - name: Rename APK for release
-        run: mv dist/app-debug.apk "dist/carbeam-${GITHUB_REF_NAME}.apk"
+        run: mv dist/carbeam.apk "dist/carbeam-${GITHUB_REF_NAME}.apk"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

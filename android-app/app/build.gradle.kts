@@ -34,9 +34,39 @@ android {
         buildConfigField("String", "PORTAL_URL", "\"$carbeamPortalUrl\"")
     }
 
+    val keystorePath = System.getenv("CARBEAM_KEYSTORE_PATH")
+        ?: localProps.getProperty("carbeam.keystorePath")
+    val keystorePass = System.getenv("CARBEAM_KEYSTORE_PASSWORD")
+        ?: localProps.getProperty("carbeam.keystorePassword")
+    val keyAliasName = System.getenv("CARBEAM_KEY_ALIAS")
+        ?: localProps.getProperty("carbeam.keyAlias")
+    val keyPass = System.getenv("CARBEAM_KEY_PASSWORD")
+        ?: localProps.getProperty("carbeam.keyPassword")
+    val hasReleaseSigning = !keystorePath.isNullOrBlank() &&
+        file(keystorePath).exists() &&
+        !keystorePass.isNullOrBlank() &&
+        !keyAliasName.isNullOrBlank() &&
+        !keyPass.isNullOrBlank()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystorePath!!)
+                storePassword = keystorePass
+                keyAlias = keyAliasName
+                keyPassword = keyPass
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
