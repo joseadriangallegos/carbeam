@@ -96,4 +96,6 @@
     <string name="helper_audio_buffer">Adaptativo arranca en 60 ms (UDP) para mejor sincronía labial y sube solo si hay microcortes.</string>
     <string name="opt_audio_stable">Estable (110 ms)</string>
     <string name="opt_audio_adaptive">Adaptativo (60 ms)</string>
+    <string name="label_running_apps">Abiertas</string>
+    <string name="btn_close_all">Cerrar todas</string>
 </resources>

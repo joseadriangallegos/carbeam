@@ -96,4 +96,6 @@
     <string name="helper_audio_buffer">Adaptiv starter på 60 ms (UDP) for bedre synk og øker automatisk ved jitter.</string>
     <string name="opt_audio_stable">Stabil (110 ms)</string>
     <string name="opt_audio_adaptive">Adaptiv (60 ms)</string>
+    <string name="label_running_apps">Åpne</string>
+    <string name="btn_close_all">Lukk alle</string>
 </resources>

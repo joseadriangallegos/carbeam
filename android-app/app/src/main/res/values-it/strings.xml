@@ -96,4 +96,6 @@
     <string name="helper_audio_buffer">Adattivo parte da 60 ms (UDP) per migliore sincronia labiale e si adatta automaticamente al jitter.</string>
     <string name="opt_audio_stable">Stabile (110 ms)</string>
     <string name="opt_audio_adaptive">Adattivo (60 ms)</string>
+    <string name="label_running_apps">Aperte</string>
+    <string name="btn_close_all">Chiudi tutte</string>
 </resources>

@@ -96,4 +96,6 @@
     <string name="helper_audio_buffer">自适应模式以 60 ms (UDP) 启动提升音画同步，并在出现抖动时自动扩大缓冲。</string>
     <string name="opt_audio_stable">稳定 (110 ms)</string>
     <string name="opt_audio_adaptive">自适应 (60 ms)</string>
+    <string name="label_running_apps">已打开</string>
+    <string name="btn_close_all">全部关闭</string>
 </resources>

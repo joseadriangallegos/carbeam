@@ -96,4 +96,6 @@
     <string name="helper_audio_buffer">Adaptief start op 60 ms (UDP) voor strakkere lipsync en schaalt automatisch op bij jitter.</string>
     <string name="opt_audio_stable">Stabiel (110 ms)</string>
     <string name="opt_audio_adaptive">Adaptief (60 ms)</string>
+    <string name="label_running_apps">Open</string>
+    <string name="btn_close_all">Alles sluiten</string>
 </resources>

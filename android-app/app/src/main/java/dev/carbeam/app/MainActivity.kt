@@ -69,6 +69,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -229,6 +230,7 @@ class MainActivity : ComponentActivity() {
                     var appPairs by remember { mutableStateOf(AppOrderPrefs.loadAppPairs(this)) }
                     var portalUrl by remember { mutableStateOf(PairingPrefs.getPortalUrl(this)) }
                     var languageTag by remember { mutableStateOf(LanguagePrefs.load(this)) }
+                    var runningApps by remember { mutableStateOf<Set<String>>(emptySet()) }
                     var loadingApps by remember { mutableStateOf(true) }
 
                     LaunchedEffect(serverState.audioToBrowser) {
@@ -255,11 +257,37 @@ class MainActivity : ComponentActivity() {
                         loadingApps = false
                     }
 
+                    LaunchedEffect(serverState.isRooted, refreshTick) {
+                        if (!serverState.isRooted) {
+                            runningApps = emptySet()
+                            return@LaunchedEffect
+                        }
+                        val known = apps.map { it.packageName }.toSet()
+                        val active = withContext(Dispatchers.IO) {
+                            RootAppManager.queryRunningPackages(known)
+                        }
+                        runningApps = active
+                    }
+
                     CarBeamCockpit(
                         selectedTab = selectedTab,
                         onSelectTab = { activeTabState.intValue = it },
                         shortcuts = apps,
                         favorites = favorites,
+                        runningApps = runningApps,
+                        onCloseApp = { pkg ->
+                            runningApps = runningApps - pkg
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                RootAppManager.forceStopApp(pkg)
+                            }
+                        },
+                        onCloseAllApps = {
+                            val toClose = runningApps.toList()
+                            runningApps = emptySet()
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                toClose.forEach { RootAppManager.forceStopApp(it) }
+                            }
+                        },
                         appPairs = appPairs,
                         portalUrl = portalUrl,
                         onUpdatePortalUrl = { raw ->
@@ -645,6 +673,9 @@ private fun CarBeamCockpit(
     onSelectTab: (Int) -> Unit,
     shortcuts: List<CarAppShortcut>,
     favorites: Set<String>,
+    runningApps: Set<String>,
+    onCloseApp: (String) -> Unit,
+    onCloseAllApps: () -> Unit,
     appPairs: List<AppPairShortcut>,
     portalUrl: String,
     onUpdatePortalUrl: (String) -> Unit,
@@ -760,20 +791,46 @@ private fun CarBeamCockpit(
                                     onSaveAppOrder = onSaveAppOrder
                                 )
                             }
+                            if (runningApps.isNotEmpty()) {
+                                RunningAppsBar(
+                                    runningPackages = runningApps,
+                                    appMap = appMap,
+                                    onCloseApp = onCloseApp,
+                                    onCloseAll = onCloseAllApps
+                                )
+                            }
                         }
                     }
                 }
                 MainActivity.TAB_ALL -> {
-                    AppsGridStage(
-                        shortcuts = shortcuts,
-                        favorites = favorites,
-                        showFavoriteStar = true,
-                        loadingApps = loadingApps,
-                        onLaunchApp = onLaunchApp,
-                        onToggleFavorite = onToggleFavorite,
-                        onMoveApp = onMoveApp,
-                        onSaveAppOrder = onSaveAppOrder
-                    )
+                    val appMap = remember(shortcuts.toList()) {
+                        shortcuts.associateBy { it.packageName }
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            AppsGridStage(
+                                shortcuts = shortcuts,
+                                favorites = favorites,
+                                showFavoriteStar = true,
+                                loadingApps = loadingApps,
+                                onLaunchApp = onLaunchApp,
+                                onToggleFavorite = onToggleFavorite,
+                                onMoveApp = onMoveApp,
+                                onSaveAppOrder = onSaveAppOrder
+                            )
+                        }
+                        if (runningApps.isNotEmpty()) {
+                            RunningAppsBar(
+                                runningPackages = runningApps,
+                                appMap = appMap,
+                                onCloseApp = onCloseApp,
+                                onCloseAll = onCloseAllApps
+                            )
+                        }
+                    }
                 }
                 else -> {
                     SettingsCockpitStage(
@@ -1003,47 +1060,72 @@ private fun AppsGridStage(
     }
 
     val gridState = rememberLazyGridState()
+    val latestShortcuts by rememberUpdatedState(shortcuts)
+    val latestOnMoveApp by rememberUpdatedState(onMoveApp)
+    val latestOnSaveAppOrder by rememberUpdatedState(onSaveAppOrder)
 
-    var draggingIndex by remember { mutableStateOf<Int?>(null) }
-    var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var draggingPkg by remember { mutableStateOf<String?>(null) }
     var dragPointerPos by remember { mutableStateOf(Offset.Zero) }
+    var dragGrabOffset by remember { mutableStateOf(Offset.Zero) }
+    var lastSwapMs by remember { mutableLongStateOf(0L) }
 
-    fun checkAndSwapIfOverTarget() {
-        val currentIdx = draggingIndex ?: return
+    fun findTargetIndexForPointer(pointer: Offset, currentIdx: Int): Int? {
         val visible = gridState.layoutInfo.visibleItemsInfo
-        val currentItem = visible.firstOrNull { it.index == currentIdx } ?: return
+        if (visible.isEmpty()) return null
 
-        val centerX = currentItem.offset.x + currentItem.size.width / 2f + dragOffsetX
-        val centerY = currentItem.offset.y + currentItem.size.height / 2f + dragOffsetY
+        val firstItem = visible.minByOrNull { it.index } ?: return null
+        val lastItem = visible.maxByOrNull { it.index } ?: return null
 
-        val targetItem = visible.firstOrNull { item ->
-            item.index != currentIdx &&
-                centerX >= item.offset.x &&
-                centerX <= item.offset.x + item.size.width &&
-                centerY >= item.offset.y &&
-                centerY <= item.offset.y + item.size.height
+        // Above first row -> snap to first slot
+        if (pointer.y < firstItem.offset.y) {
+            return if (firstItem.index != currentIdx) firstItem.index else null
         }
 
-        if (targetItem != null) {
-            val targetIdx = targetItem.index
-            val fromPkg = shortcuts.getOrNull(currentIdx)?.packageName
-            val toPkg = shortcuts.getOrNull(targetIdx)?.packageName
-            if (fromPkg != null && toPkg != null) {
-                onMoveApp(fromPkg, toPkg)
-                dragOffsetX -= (targetItem.offset.x - currentItem.offset.x)
-                dragOffsetY -= (targetItem.offset.y - currentItem.offset.y)
-                draggingIndex = targetIdx
-            }
+        // Below last row -> snap to end of list
+        if (pointer.y > lastItem.offset.y + lastItem.size.height) {
+            return if (lastItem.index != currentIdx) lastItem.index else null
+        }
+
+        // Empty space to the right of the last item on the last row -> snap to end of list
+        if (pointer.y >= lastItem.offset.y && pointer.x > lastItem.offset.x + lastItem.size.width) {
+            return if (lastItem.index != currentIdx) lastItem.index else null
+        }
+
+        // Otherwise pick the nearest visible tile center (seamlessly covers inter-row & inter-column gaps)
+        val nearest = visible.minByOrNull { item ->
+            val cx = item.offset.x + item.size.width / 2f
+            val cy = item.offset.y + item.size.height / 2f
+            val dx = pointer.x - cx
+            val dy = pointer.y - cy
+            dx * dx + dy * dy
+        } ?: return null
+
+        return if (nearest.index != currentIdx) nearest.index else null
+    }
+
+    fun checkAndSwapIfOverTarget() {
+        val pkg = draggingPkg ?: return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastSwapMs < 75L) return
+
+        val list = latestShortcuts
+        val currentIdx = list.indexOfFirst { it.packageName == pkg }
+        if (currentIdx < 0) return
+
+        val targetIdx = findTargetIndexForPointer(dragPointerPos, currentIdx) ?: return
+        val toPkg = list.getOrNull(targetIdx)?.packageName ?: return
+        if (toPkg != pkg) {
+            latestOnMoveApp(pkg, toPkg)
+            lastSwapMs = now
         }
     }
 
     // Smooth 60 FPS continuous auto-scroll while holding a dragged tile near top/bottom edge
-    LaunchedEffect(draggingIndex != null) {
-        if (draggingIndex == null) return@LaunchedEffect
-        val edgeZonePx = 180f
+    LaunchedEffect(draggingPkg != null) {
+        if (draggingPkg == null) return@LaunchedEffect
+        val edgeZonePx = 160f
         val maxStepPx = 28f
-        while (draggingIndex != null) {
+        while (draggingPkg != null) {
             val viewportHeight = gridState.layoutInfo.viewportSize.height.toFloat()
             if (viewportHeight > 0f) {
                 val y = dragPointerPos.y
@@ -1062,29 +1144,7 @@ private fun AppsGridStage(
                 if (scrollDelta != 0f) {
                     val consumed = gridState.scrollBy(scrollDelta)
                     if (consumed != 0f) {
-                        val currentIdx = draggingIndex ?: break
-                        val visible = gridState.layoutInfo.visibleItemsInfo
-                        if (visible.isNotEmpty()) {
-                            // Keep dragged item inside visible range by swapping toward the scroll direction
-                            val edgeTarget = if (consumed < 0f) {
-                                visible.minByOrNull { it.index }
-                            } else {
-                                visible.maxByOrNull { it.index }
-                            }
-                            val currentItem = visible.firstOrNull { it.index == currentIdx }
-                            if (currentItem == null && edgeTarget != null && edgeTarget.index != currentIdx) {
-                                val fromPkg = shortcuts.getOrNull(currentIdx)?.packageName
-                                val toPkg = shortcuts.getOrNull(edgeTarget.index)?.packageName
-                                if (fromPkg != null && toPkg != null) {
-                                    onMoveApp(fromPkg, toPkg)
-                                    draggingIndex = edgeTarget.index
-                                    dragOffsetX = 0f
-                                    dragOffsetY = 0f
-                                }
-                            } else {
-                                checkAndSwapIfOverTarget()
-                            }
-                        }
+                        checkAndSwapIfOverTarget()
                     }
                 }
             }
@@ -1111,52 +1171,56 @@ private fun AppsGridStage(
                                     startOffset.y <= item.offset.y + item.size.height
                             }
                             if (hit != null) {
-                                draggingIndex = hit.index
-                                dragOffsetX = 0f
-                                dragOffsetY = 0f
-                                dragPointerPos = startOffset
+                                val pkg = latestShortcuts.getOrNull(hit.index)?.packageName
+                                if (pkg != null) {
+                                    draggingPkg = pkg
+                                    dragPointerPos = startOffset
+                                    dragGrabOffset = Offset(
+                                        x = startOffset.x - hit.offset.x,
+                                        y = startOffset.y - hit.offset.y
+                                    )
+                                    lastSwapMs = 0L
+                                }
                             }
                         },
                         onDragEnd = {
-                            if (draggingIndex != null) {
-                                draggingIndex = null
-                                dragOffsetX = 0f
-                                dragOffsetY = 0f
-                                onSaveAppOrder()
+                            if (draggingPkg != null) {
+                                draggingPkg = null
+                                latestOnSaveAppOrder()
                             }
                         },
                         onDragCancel = {
-                            draggingIndex = null
-                            dragOffsetX = 0f
-                            dragOffsetY = 0f
+                            draggingPkg = null
                         },
                         onDrag = { change, dragAmount ->
                             change.consume()
-                            if (draggingIndex == null) return@detectDragGesturesAfterLongPress
-                            dragOffsetX += dragAmount.x
-                            dragOffsetY += dragAmount.y
+                            if (draggingPkg == null) return@detectDragGesturesAfterLongPress
                             dragPointerPos += dragAmount
                             checkAndSwapIfOverTarget()
                         }
                     )
                 }
         ) {
-            itemsIndexed(shortcuts, key = { _, app -> app.packageName }) { index, app ->
-                val isDragging = draggingIndex == index
+            itemsIndexed(shortcuts, key = { _, app -> app.packageName }) { _, app ->
+                val isDragging = draggingPkg == app.packageName
+                val liveItem = if (isDragging) {
+                    gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == app.packageName }
+                } else null
                 Surface(
                     modifier = Modifier
+                        .then(if (!isDragging) Modifier.animateItem() else Modifier)
                         .zIndex(if (isDragging) 10f else 0f)
                         .graphicsLayer {
-                            if (isDragging) {
-                                translationX = dragOffsetX
-                                translationY = dragOffsetY
+                            if (isDragging && liveItem != null) {
+                                translationX = dragPointerPos.x - dragGrabOffset.x - liveItem.offset.x
+                                translationY = dragPointerPos.y - dragGrabOffset.y - liveItem.offset.y
                                 scaleX = 1.07f
                                 scaleY = 1.07f
                                 shadowElevation = 24f
                             }
                         }
                         .clip(RoundedCornerShape(18.dp))
-                        .clickable(enabled = draggingIndex == null) { onLaunchApp(app.packageName) },
+                        .clickable(enabled = draggingPkg == null) { onLaunchApp(app.packageName) },
                     shape = RoundedCornerShape(18.dp),
                     color = if (isDragging) CockpitTheme.TileSelected else CockpitTheme.Tile,
                     border = BorderStroke(
@@ -1214,6 +1278,116 @@ private fun AppsGridStage(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RunningAppsBar(
+    runningPackages: Set<String>,
+    appMap: Map<String, CarAppShortcut>,
+    onCloseApp: (String) -> Unit,
+    onCloseAll: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = CockpitTheme.Rail,
+        border = BorderStroke(1.dp, CockpitTheme.Border)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(CockpitTheme.Green)
+                )
+                Text(
+                    text = stringResource(R.string.label_running_apps),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CockpitTheme.TextSecondary
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                runningPackages.forEach { pkg ->
+                    val app = appMap[pkg]
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { onCloseApp(pkg) },
+                        shape = RoundedCornerShape(999.dp),
+                        color = CockpitTheme.Tile,
+                        border = BorderStroke(1.dp, CockpitTheme.Border)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 7.dp, end = 9.dp, top = 5.dp, bottom = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (app?.icon != null) {
+                                Image(
+                                    bitmap = app.icon,
+                                    contentDescription = app.label,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                )
+                            }
+                            Text(
+                                text = app?.label ?: pkg,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = CockpitTheme.TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "✕",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = CockpitTheme.Red
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (runningPackages.size >= 2) {
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(onClick = onCloseAll),
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0x33EF4444),
+                    border = BorderStroke(1.dp, CockpitTheme.Red.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = stringResource(R.string.btn_close_all),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFFCA5A5)
+                    )
                 }
             }
         }
