@@ -225,6 +225,14 @@ class CarBeamService : Service() {
                     val y = json.optDouble("y", 0.0).toFloat()
                     CarBeamAccessibilityService.instance?.handleNormalizedTouch(action, x, y, realtimeDragEnabled)
                 }
+                "pinch" -> {
+                    val action = json.optString("action", "")
+                    val x1 = json.optDouble("x1", 0.0).toFloat()
+                    val y1 = json.optDouble("y1", 0.0).toFloat()
+                    val x2 = json.optDouble("x2", 0.0).toFloat()
+                    val y2 = json.optDouble("y2", 0.0).toFloat()
+                    CarBeamAccessibilityService.instance?.handleNormalizedPinch(action, x1, y1, x2, y2)
+                }
                 "setAudioToBrowser" -> {
                     val enabled = json.optBoolean("enabled", false)
                     val updated = QualityPrefs.load(applicationContext).copy(audioToBrowser = enabled)

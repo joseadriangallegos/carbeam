@@ -98,4 +98,9 @@
     <string name="opt_audio_adaptive">Adaptatif (60 ms)</string>
     <string name="label_running_apps">Ouvertes</string>
     <string name="btn_close_all">Tout fermer</string>
+    <string name="update_available">Mise à jour disponible : v%1$s</string>
+    <string name="btn_download">Télécharger</string>
+    <string name="label_version">CarBeam v%1$s</string>
+    <string name="btn_check_updates">Vérifier les mises à jour</string>
+    <string name="status_up_to_date">À jour (v%1$s)</string>
 </resources>

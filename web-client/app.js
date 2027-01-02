@@ -798,35 +798,67 @@
     return { left: offsetX, top: offsetY, width: drawW, height: drawH };
   }
 
-  function sendTouch(action, ev) {
+  function normalizeClientPoint(clientX, clientY) {
     const box = getVideoContentRect();
-    if (!box) return;
+    if (!box) return null;
     if (
-      ev.clientX < box.left || ev.clientX > box.left + box.width ||
-      ev.clientY < box.top || ev.clientY > box.top + box.height
+      clientX < box.left || clientX > box.left + box.width ||
+      clientY < box.top || clientY > box.top + box.height
     ) {
-      return;
+      return null;
     }
-    const nx = Math.min(1, Math.max(0, (ev.clientX - box.left) / box.width));
-    const ny = Math.min(1, Math.max(0, (ev.clientY - box.top) / box.height));
+    const nx = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
+    const ny = Math.min(1, Math.max(0, (clientY - box.top) / box.height));
+    return { x: Number(nx.toFixed(4)), y: Number(ny.toFixed(4)) };
+  }
+
+  function sendTouch(action, ev) {
+    const pt = normalizeClientPoint(ev.clientX, ev.clientY);
+    if (!pt) return;
     sendControl({
       type: 'touch',
       action,
-      x: Number(nx.toFixed(4)),
-      y: Number(ny.toFixed(4))
+      x: pt.x,
+      y: pt.y
     });
   }
 
+  function sendPinch(action, p1, p2) {
+    const n1 = normalizeClientPoint(p1.clientX, p1.clientY);
+    const n2 = normalizeClientPoint(p2.clientX, p2.clientY);
+    if (!n1 || !n2) return;
+    sendControl({
+      type: 'pinch',
+      action,
+      x1: n1.x,
+      y1: n1.y,
+      x2: n2.x,
+      y2: n2.y
+    });
+  }
+
+  const activePointers = new Map();
   let pointerDown = false;
+  let pinchActive = false;
+  let ignoreUntilAllUp = false;
   let pendingMoveEv = null;
   let moveRafId = null;
+  let pinchRafId = null;
 
   function flushPendingMove() {
     moveRafId = null;
-    if (pointerDown && pendingMoveEv) {
+    if (pointerDown && !pinchActive && pendingMoveEv) {
       const ev = pendingMoveEv;
       pendingMoveEv = null;
       sendTouch('move', ev);
+    }
+  }
+
+  function flushPendingPinch() {
+    pinchRafId = null;
+    if (pinchActive && activePointers.size >= 2) {
+      const pts = Array.from(activePointers.values());
+      sendPinch('move', pts[0], pts[1]);
     }
   }
 
@@ -835,40 +867,78 @@
     if (!useCanvasVideo && videoEl.paused && videoEl.srcObject) {
       videoEl.play().catch(() => {});
     }
-    pointerDown = true;
-    pendingMoveEv = null;
-    activeMediaEl.setPointerCapture(e.pointerId);
-    sendTouch('down', e);
+    try { activeMediaEl.setPointerCapture(e.pointerId); } catch (_) {}
+    activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+    if (activePointers.size === 1 && !ignoreUntilAllUp) {
+      pointerDown = true;
+      pinchActive = false;
+      pendingMoveEv = null;
+      sendTouch('down', e);
+    } else if (activePointers.size === 2) {
+      if (pointerDown) {
+        if (moveRafId !== null) {
+          cancelAnimationFrame(moveRafId);
+          moveRafId = null;
+        }
+        pendingMoveEv = null;
+        pointerDown = false;
+        sendTouch('cancel', e);
+      }
+      pinchActive = true;
+      ignoreUntilAllUp = true;
+      const pts = Array.from(activePointers.values());
+      sendPinch('start', pts[0], pts[1]);
+    }
   });
+
   activeMediaEl.addEventListener('pointermove', (e) => {
-    if (!pointerDown) return;
-    pendingMoveEv = e;
-    if (moveRafId === null) {
-      moveRafId = requestAnimationFrame(flushPendingMove);
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+    if (pinchActive && activePointers.size >= 2) {
+      if (pinchRafId === null) {
+        pinchRafId = requestAnimationFrame(flushPendingPinch);
+      }
+    } else if (pointerDown && !ignoreUntilAllUp) {
+      pendingMoveEv = e;
+      if (moveRafId === null) {
+        moveRafId = requestAnimationFrame(flushPendingMove);
+      }
     }
   });
-  activeMediaEl.addEventListener('pointerup', (e) => {
-    if (pointerDown) {
+
+  function handlePointerRelease(e, actionName) {
+    if (!activePointers.has(e.pointerId)) return;
+    const prevPts = Array.from(activePointers.values());
+    activePointers.delete(e.pointerId);
+
+    if (pinchActive && activePointers.size < 2) {
+      if (pinchRafId !== null) {
+        cancelAnimationFrame(pinchRafId);
+        pinchRafId = null;
+      }
+      pinchActive = false;
+      if (prevPts.length >= 2) {
+        sendPinch('end', prevPts[0], prevPts[1]);
+      }
+    } else if (pointerDown) {
       if (moveRafId !== null) {
         cancelAnimationFrame(moveRafId);
         moveRafId = null;
       }
       pendingMoveEv = null;
       pointerDown = false;
-      sendTouch('up', e);
+      sendTouch(actionName, e);
     }
-  });
-  activeMediaEl.addEventListener('pointercancel', (e) => {
-    if (pointerDown) {
-      if (moveRafId !== null) {
-        cancelAnimationFrame(moveRafId);
-        moveRafId = null;
-      }
-      pendingMoveEv = null;
-      pointerDown = false;
-      sendTouch('cancel', e);
+
+    if (activePointers.size === 0) {
+      ignoreUntilAllUp = false;
     }
-  });
+  }
+
+  activeMediaEl.addEventListener('pointerup', (e) => handlePointerRelease(e, 'up'));
+  activeMediaEl.addEventListener('pointercancel', (e) => handlePointerRelease(e, 'cancel'));
 
   const btnAudioMute = document.getElementById('btnAudioMute');
   updateAudioButtonUi();

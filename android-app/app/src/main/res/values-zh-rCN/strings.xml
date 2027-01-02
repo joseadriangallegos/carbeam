@@ -98,4 +98,9 @@
     <string name="opt_audio_adaptive">自适应 (60 ms)</string>
     <string name="label_running_apps">已打开</string>
     <string name="btn_close_all">全部关闭</string>
+    <string name="update_available">发现新版本：v%1$s</string>
+    <string name="btn_download">下载</string>
+    <string name="label_version">CarBeam v%1$s</string>
+    <string name="btn_check_updates">检查更新</string>
+    <string name="status_up_to_date">已是最新版本 (v%1$s)</string>
 </resources>

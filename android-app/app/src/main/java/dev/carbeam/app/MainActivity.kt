@@ -231,6 +231,9 @@ class MainActivity : ComponentActivity() {
                     var portalUrl by remember { mutableStateOf(PairingPrefs.getPortalUrl(this)) }
                     var languageTag by remember { mutableStateOf(LanguagePrefs.load(this)) }
                     var runningApps by remember { mutableStateOf<Set<String>>(emptySet()) }
+                    var updateInfo by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
+                    var updateCheckDone by remember { mutableStateOf(false) }
+                    var upToDateNotice by remember { mutableStateOf(false) }
                     var loadingApps by remember { mutableStateOf(true) }
 
                     LaunchedEffect(serverState.audioToBrowser) {
@@ -269,6 +272,15 @@ class MainActivity : ComponentActivity() {
                         runningApps = active
                     }
 
+                    LaunchedEffect(selectedTab) {
+                        if (selectedTab == MainActivity.TAB_SETTINGS && !updateCheckDone) {
+                            updateCheckDone = true
+                            updateInfo = withContext(Dispatchers.IO) {
+                                UpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME)
+                            }
+                        }
+                    }
+
                     CarBeamCockpit(
                         selectedTab = selectedTab,
                         onSelectTab = { activeTabState.intValue = it },
@@ -292,6 +304,23 @@ class MainActivity : ComponentActivity() {
                         portalUrl = portalUrl,
                         onUpdatePortalUrl = { raw ->
                             portalUrl = PairingPrefs.setPortalUrl(this, raw)
+                        },
+                        updateInfo = updateInfo,
+                        upToDateNotice = upToDateNotice,
+                        onCheckUpdates = {
+                            lifecycleScope.launch {
+                                upToDateNotice = false
+                                val found = withContext(Dispatchers.IO) {
+                                    UpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME)
+                                }
+                                updateInfo = found
+                                if (found == null) upToDateNotice = true
+                            }
+                        },
+                        onOpenUpdateUrl = { url ->
+                            runCatching {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
                         },
                         languageTag = languageTag,
                         onLanguageChange = { newTag ->
@@ -679,6 +708,10 @@ private fun CarBeamCockpit(
     appPairs: List<AppPairShortcut>,
     portalUrl: String,
     onUpdatePortalUrl: (String) -> Unit,
+    updateInfo: ReleaseUpdateInfo?,
+    upToDateNotice: Boolean,
+    onCheckUpdates: () -> Unit,
+    onOpenUpdateUrl: (String) -> Unit,
     languageTag: String,
     onLanguageChange: (String) -> Unit,
     loadingApps: Boolean,
@@ -840,10 +873,14 @@ private fun CarBeamCockpit(
                         shortcuts = shortcuts,
                         appPairs = appPairs,
                         portalUrl = portalUrl,
+                        updateInfo = updateInfo,
+                        upToDateNotice = upToDateNotice,
                         languageTag = languageTag,
                         quality = quality,
                         onQualityChange = onQualityChange,
                         onUpdatePortalUrl = onUpdatePortalUrl,
+                        onCheckUpdates = onCheckUpdates,
+                        onOpenUpdateUrl = onOpenUpdateUrl,
                         onLanguageChange = onLanguageChange,
                         onAddAppPair = onAddAppPair,
                         onRemoveAppPair = onRemoveAppPair,
@@ -1464,10 +1501,14 @@ private fun SettingsCockpitStage(
     shortcuts: List<CarAppShortcut>,
     appPairs: List<AppPairShortcut>,
     portalUrl: String,
+    updateInfo: ReleaseUpdateInfo?,
+    upToDateNotice: Boolean,
     languageTag: String,
     quality: StreamQualityConfig,
     onQualityChange: (StreamQualityConfig) -> Unit,
     onUpdatePortalUrl: (String) -> Unit,
+    onCheckUpdates: () -> Unit,
+    onOpenUpdateUrl: (String) -> Unit,
     onLanguageChange: (String) -> Unit,
     onAddAppPair: (AppPairShortcut) -> Unit,
     onRemoveAppPair: (AppPairShortcut) -> Unit,
@@ -1490,6 +1531,13 @@ private fun SettingsCockpitStage(
             selectedTag = languageTag,
             onSelectLanguage = onLanguageChange
         )
+
+        if (updateInfo != null) {
+            UpdateAvailableBanner(
+                info = updateInfo,
+                onDownload = { onOpenUpdateUrl(updateInfo.downloadUrl) }
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1551,9 +1599,11 @@ private fun SettingsCockpitStage(
                     modifier = Modifier.weight(1f),
                     state = state,
                     portalUrl = portalUrl,
+                    upToDateNotice = upToDateNotice,
                     activePairCode = activePairCode,
                     pairRemainingSec = pairRemainingSec,
                     onUpdatePortalUrl = onUpdatePortalUrl,
+                    onCheckUpdates = onCheckUpdates,
                     onRequestPairingCode = onRequestPairingCode,
                     onRevokePaired = onRevokePaired
                 )
@@ -1569,9 +1619,11 @@ private fun SettingsCockpitStage(
                 modifier = Modifier.fillMaxWidth(),
                 state = state,
                 portalUrl = portalUrl,
+                upToDateNotice = upToDateNotice,
                 activePairCode = activePairCode,
                 pairRemainingSec = pairRemainingSec,
                 onUpdatePortalUrl = onUpdatePortalUrl,
+                onCheckUpdates = onCheckUpdates,
                 onRequestPairingCode = onRequestPairingCode,
                 onRevokePaired = onRevokePaired
             )
@@ -1584,6 +1636,56 @@ private fun SettingsCockpitStage(
             onAddAppPair = onAddAppPair,
             onRemoveAppPair = onRemoveAppPair
         )
+    }
+}
+
+@Composable
+private fun UpdateAvailableBanner(
+    info: ReleaseUpdateInfo,
+    onDownload: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = CockpitTheme.GreenSoft,
+        border = BorderStroke(1.dp, CockpitTheme.Green.copy(alpha = 0.55f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.update_available, info.latestVersion),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CockpitTheme.Green
+                )
+                Text(
+                    text = stringResource(R.string.label_version, BuildConfig.VERSION_NAME),
+                    fontSize = 12.sp,
+                    color = CockpitTheme.TextSecondary
+                )
+            }
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onDownload),
+                shape = RoundedCornerShape(10.dp),
+                color = CockpitTheme.Green
+            ) {
+                Text(
+                    text = "⬇ ${stringResource(R.string.btn_download)}",
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF04130A)
+                )
+            }
+        }
     }
 }
 
@@ -1994,9 +2096,11 @@ private fun PairingCard(
     modifier: Modifier,
     state: ServerUiState,
     portalUrl: String,
+    upToDateNotice: Boolean,
     activePairCode: String?,
     pairRemainingSec: Long,
     onUpdatePortalUrl: (String) -> Unit,
+    onCheckUpdates: () -> Unit,
     onRequestPairingCode: () -> Unit,
     onRevokePaired: () -> Unit
 ) {
@@ -2096,6 +2200,34 @@ private fun PairingCard(
                     text = err,
                     fontSize = 12.sp,
                     color = CockpitTheme.Red
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (upToDateNotice) {
+                        stringResource(R.string.status_up_to_date, BuildConfig.VERSION_NAME)
+                    } else {
+                        stringResource(R.string.label_version, BuildConfig.VERSION_NAME)
+                    },
+                    fontSize = 11.5.sp,
+                    color = if (upToDateNotice) CockpitTheme.Green else CockpitTheme.TextSecondary
+                )
+                Text(
+                    text = stringResource(R.string.btn_check_updates),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onCheckUpdates)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CockpitTheme.Accent
                 )
             }
         }

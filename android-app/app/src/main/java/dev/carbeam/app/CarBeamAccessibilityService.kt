@@ -33,6 +33,21 @@ class CarBeamAccessibilityService : AccessibilityService() {
     private var rtHasPendingMove: Boolean = false
     private var rtPendingEnd: Boolean = false
 
+    // Real-time 2-finger pinch-to-zoom mode (API 26+ dual continued strokes)
+    private var pinchStroke1: GestureDescription.StrokeDescription? = null
+    private var pinchStroke2: GestureDescription.StrokeDescription? = null
+    private var pinchInFlight: Boolean = false
+    private var pinchLastX1: Float = 0f
+    private var pinchLastY1: Float = 0f
+    private var pinchLastX2: Float = 0f
+    private var pinchLastY2: Float = 0f
+    private var pinchPendingX1: Float = 0f
+    private var pinchPendingY1: Float = 0f
+    private var pinchPendingX2: Float = 0f
+    private var pinchPendingY2: Float = 0f
+    private var pinchHasPendingMove: Boolean = false
+    private var pinchPendingEnd: Boolean = false
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -78,6 +93,159 @@ class CarBeamAccessibilityService : AccessibilityService() {
             rtInFlight = false
             rtHasPendingMove = false
             rtPendingEnd = false
+        }
+    }
+
+    private fun resetPinchState() {
+        synchronized(strokeLock) {
+            pinchStroke1 = null
+            pinchStroke2 = null
+            pinchInFlight = false
+            pinchHasPendingMove = false
+            pinchPendingEnd = false
+        }
+    }
+
+    fun handleNormalizedPinch(action: String, nx1: Float, ny1: Float, nx2: Float, ny2: Float) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val bounds = wm.currentWindowMetrics.bounds
+        val maxX = (bounds.width() - 1).coerceAtLeast(1).toFloat()
+        val maxY = (bounds.height() - 1).coerceAtLeast(1).toFloat()
+
+        val px1 = nx1.coerceIn(0f, 1f) * maxX
+        val py1 = ny1.coerceIn(0f, 1f) * maxY
+        val px2 = nx2.coerceIn(0f, 1f) * maxX
+        val py2 = ny2.coerceIn(0f, 1f) * maxY
+
+        when (action) {
+            "start" -> {
+                resetRealtimeState()
+                synchronized(strokeLock) {
+                    pinchStroke1 = null
+                    pinchStroke2 = null
+                    pinchInFlight = true
+                    pinchLastX1 = px1
+                    pinchLastY1 = py1
+                    pinchLastX2 = px2
+                    pinchLastY2 = py2
+                    pinchPendingX1 = px1
+                    pinchPendingY1 = py1
+                    pinchPendingX2 = px2
+                    pinchPendingY2 = py2
+                    pinchHasPendingMove = false
+                    pinchPendingEnd = false
+                }
+                val s1 = GestureDescription.StrokeDescription(Path().apply { moveTo(px1, py1) }, 0L, 18L, true)
+                val s2 = GestureDescription.StrokeDescription(Path().apply { moveTo(px2, py2) }, 0L, 18L, true)
+                dispatchPinchSegment(s1, s2, isEnding = false)
+            }
+            "move" -> {
+                var nextPair: Pair<GestureDescription.StrokeDescription, GestureDescription.StrokeDescription>? = null
+                synchronized(strokeLock) {
+                    if (pinchStroke1 == null && !pinchInFlight) return
+                    pinchPendingX1 = px1
+                    pinchPendingY1 = py1
+                    pinchPendingX2 = px2
+                    pinchPendingY2 = py2
+                    pinchHasPendingMove = true
+                    if (!pinchInFlight && pinchStroke1 != null && pinchStroke2 != null) {
+                        val d1 = hypot(px1 - pinchLastX1, py1 - pinchLastY1)
+                        val d2 = hypot(px2 - pinchLastX2, py2 - pinchLastY2)
+                        if (d1 >= 2f || d2 >= 2f) {
+                            val p1 = Path().apply { moveTo(pinchLastX1, pinchLastY1); lineTo(px1, py1) }
+                            val p2 = Path().apply { moveTo(pinchLastX2, pinchLastY2); lineTo(px2, py2) }
+                            nextPair = pinchStroke1!!.continueStroke(p1, 0L, 18L, true) to
+                                pinchStroke2!!.continueStroke(p2, 0L, 18L, true)
+                            pinchLastX1 = px1; pinchLastY1 = py1
+                            pinchLastX2 = px2; pinchLastY2 = py2
+                            pinchHasPendingMove = false
+                            pinchInFlight = true
+                        }
+                    }
+                }
+                nextPair?.let { (s1, s2) -> dispatchPinchSegment(s1, s2, isEnding = false) }
+            }
+            "end" -> {
+                var nextPair: Pair<GestureDescription.StrokeDescription, GestureDescription.StrokeDescription>? = null
+                synchronized(strokeLock) {
+                    pinchPendingX1 = px1
+                    pinchPendingY1 = py1
+                    pinchPendingX2 = px2
+                    pinchPendingY2 = py2
+                    pinchPendingEnd = true
+                    if (!pinchInFlight && pinchStroke1 != null && pinchStroke2 != null) {
+                        val p1 = Path().apply { moveTo(pinchLastX1, pinchLastY1); lineTo(px1, py1) }
+                        val p2 = Path().apply { moveTo(pinchLastX2, pinchLastY2); lineTo(px2, py2) }
+                        nextPair = pinchStroke1!!.continueStroke(p1, 0L, 16L, false) to
+                            pinchStroke2!!.continueStroke(p2, 0L, 16L, false)
+                        pinchInFlight = true
+                        pinchPendingEnd = false
+                        pinchHasPendingMove = false
+                    }
+                }
+                nextPair?.let { (s1, s2) -> dispatchPinchSegment(s1, s2, isEnding = true) }
+            }
+        }
+    }
+
+    private fun dispatchPinchSegment(
+        s1: GestureDescription.StrokeDescription,
+        s2: GestureDescription.StrokeDescription,
+        isEnding: Boolean
+    ) {
+        val gesture = GestureDescription.Builder().addStroke(s1).addStroke(s2).build()
+        val ok = runCatching {
+            dispatchGesture(
+                gesture,
+                object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        if (isEnding) {
+                            resetPinchState()
+                            return
+                        }
+                        var nextPair: Pair<GestureDescription.StrokeDescription, GestureDescription.StrokeDescription>? = null
+                        var nextEnding = false
+                        synchronized(strokeLock) {
+                            pinchStroke1 = s1
+                            pinchStroke2 = s2
+                            if (pinchPendingEnd) {
+                                val p1 = Path().apply { moveTo(pinchLastX1, pinchLastY1); lineTo(pinchPendingX1, pinchPendingY1) }
+                                val p2 = Path().apply { moveTo(pinchLastX2, pinchLastY2); lineTo(pinchPendingX2, pinchPendingY2) }
+                                nextPair = s1.continueStroke(p1, 0L, 16L, false) to s2.continueStroke(p2, 0L, 16L, false)
+                                nextEnding = true
+                                pinchPendingEnd = false
+                                pinchHasPendingMove = false
+                                pinchInFlight = true
+                            } else if (pinchHasPendingMove && (
+                                    hypot(pinchPendingX1 - pinchLastX1, pinchPendingY1 - pinchLastY1) >= 2f ||
+                                    hypot(pinchPendingX2 - pinchLastX2, pinchPendingY2 - pinchLastY2) >= 2f
+                                )
+                            ) {
+                                val p1 = Path().apply { moveTo(pinchLastX1, pinchLastY1); lineTo(pinchPendingX1, pinchPendingY1) }
+                                val p2 = Path().apply { moveTo(pinchLastX2, pinchLastY2); lineTo(pinchPendingX2, pinchPendingY2) }
+                                nextPair = s1.continueStroke(p1, 0L, 18L, true) to s2.continueStroke(p2, 0L, 18L, true)
+                                pinchLastX1 = pinchPendingX1; pinchLastY1 = pinchPendingY1
+                                pinchLastX2 = pinchPendingX2; pinchLastY2 = pinchPendingY2
+                                pinchHasPendingMove = false
+                                pinchInFlight = true
+                            } else {
+                                pinchInFlight = false
+                            }
+                        }
+                        nextPair?.let { (ns1, ns2) -> dispatchPinchSegment(ns1, ns2, isEnding = nextEnding) }
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        resetPinchState()
+                    }
+                },
+                mainHandler
+            )
+        }.getOrDefault(false)
+
+        if (!ok) {
+            resetPinchState()
         }
     }
 

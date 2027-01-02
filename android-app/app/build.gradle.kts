@@ -29,8 +29,8 @@ android {
         applicationId = "dev.carbeam.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-webrtc"
+        versionCode = 4
+        versionName = "0.4.0"
         buildConfigField("String", "PORTAL_URL", "\"$carbeamPortalUrl\"")
     }
 
