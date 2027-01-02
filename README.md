@@ -119,26 +119,38 @@ Open **CarBeam** and go to the **⚙ Settings** tab at the bottom:
 
 ## Architecture
 
-```text
-+----------------------------------------------------------------------+
-|  Android Host (Kotlin + Jetpack Compose + ForegroundService)         |
-|    ├── MediaProjection + VirtualDisplay (hardware H.264, 250ms keep) |
-|    ├── WebRtcStreamer (libwebrtc + control & audio DataChannels)     |
-|    ├── CarBeamAudioCapturer (48 kHz stereo REMOTE_SUBMIX / fallback) |
-|    ├── AccessibilityService (normalized touch -> dispatchGesture)    |
-|    ├── RootLanHelper / RootDisplayHelper / RootPowerHelper / Split   |
-|    └── 256-bit device secret + 60s one-time pairing codes            |
-+----------------------------------+-----------------------------------+
-                                   |
-     SDP/ICE Signaling (~2 KB)     |    Video + Audio + Touch (WebRTC)
-     Your Cloudflare Pages + KV    |    LAN-first P2P (optional TURNS)
-                                   ▼
-+----------------------------------------------------------------------+
-|  Car / Tablet Browser (Tesla Chromium / Safari iPadOS / Desktop)     |
-|    ├── <canvas> MediaStreamTrackProcessor (Drive-safe) / <video>     |
-|    ├── Real-time AudioWorklet ring buffer (48 kHz stereo Hi-Fi)      |
-|    └── Unified dock (clock, LIVE LAN, battery/temp, audio, tabs)     |
-+----------------------------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph PHONE["📱 Android Host — Kotlin · Compose · ForegroundService"]
+        direction LR
+        P1["🎥 Video & Audio Capture\nMediaProjection H.264 (250ms)\nREMOTE_SUBMIX 48 kHz / Fallback"]
+        P2["👆 Touch & Root Helpers\nAccessibility (Drag & 2-Finger Pinch)\nLAN · Viewport/DPI · Dim · Split · Apps"]
+        P3["🔐 WebRtcStreamer & Pairing\nlibwebrtc · DataChannels\n256-bit Secret · 60s Codes"]
+    end
+
+    N1["⚡ WebRTC LAN P2P (Media)\nH.264 Video + 48 kHz Audio\nOptional TURNS :443"]
+    N2["⚡ WebRTC DataChannel\nTouch · Pinch · Viewport\nTelemetry & Language"]
+    N3["☁️ Cloudflare Pages + KV\nSDP/ICE Handshake (~2 KB)\nFree *.pages.dev"]
+
+    subgraph CAR["🚗 Car / Tablet Browser — Tesla Chromium · Safari iPadOS · PWA"]
+        direction LR
+        C1["🖥️ Canvas + AudioWorklet\nMediaStreamTrackProcessor (Drive-safe)\nplayoutDelayHint=0 · Adaptive 60 ms"]
+        C2["🎛️ Unified Cockpit & Touch\nTouch/Pinch Input · Clock · LIVE LAN\nBattery/Temp · Audio · Tabs · 9 Langs"]
+    end
+
+    P1 ==> N1 ==> C1
+    C2 <--> N2 <--> P2
+    P3 <--> N3 <--> C2
+
+    classDef phone fill:#131926,stroke:#3B82F6,stroke-width:2px,color:#F1F5F9
+    classDef p2p fill:#172554,stroke:#38BDF8,stroke-width:2px,color:#F1F5F9
+    classDef sig fill:#1E293B,stroke:#F59E0B,stroke-width:2px,color:#F1F5F9
+    classDef car fill:#102A1C,stroke:#22C55E,stroke-width:2px,color:#F1F5F9
+
+    class P1,P2,P3 phone
+    class N1,N2 p2p
+    class N3 sig
+    class C1,C2 car
 ```
 
 ---
