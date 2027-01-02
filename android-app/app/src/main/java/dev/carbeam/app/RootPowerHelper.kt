@@ -46,8 +46,9 @@ object RootPowerHelper {
     fun restoreScreenBrightness() {
         if (!dimmed) return
         dimmed = false
-        val prevBright = savedBrightness
-        val prevMode = savedBrightnessMode
+        val rawBright = savedBrightness
+        val prevBright = if (rawBright != null && rawBright <= 5) 140 else rawBright
+        val prevMode = if (rawBright != null && rawBright <= 5) 1 else savedBrightnessMode
         savedBrightness = null
         savedBrightnessMode = null
 

@@ -215,9 +215,11 @@ class WebRtcStreamer(
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_ONCE
         }
 
+        var pcRef: PeerConnection? = null
         val pc = pcf.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+                if (peerConnection !== pcRef) return
                 val connected = state == PeerConnection.IceConnectionState.CONNECTED ||
                     state == PeerConnection.IceConnectionState.COMPLETED
                 onPeerStateChanged(connected)
@@ -245,6 +247,7 @@ class WebRtcStreamer(
                 dc.registerObserver(object : DataChannel.Observer {
                     override fun onBufferedAmountChange(previousAmount: Long) {}
                     override fun onStateChange() {
+                        if (dataChannel !== dc) return
                         if (dc.state() == DataChannel.State.OPEN) {
                             sendControlJson(JSONObject().apply {
                                 put("type", "audioState")
@@ -253,6 +256,8 @@ class WebRtcStreamer(
                             sendLanguage(LanguagePrefs.toWebCode(LanguagePrefs.load(context)))
                             val perfCfg = QualityPrefs.load(context)
                             sendPerfConfig(perfCfg.lowLatencyVideo, perfCfg.adaptiveAudioBuffer)
+                        } else if (dc.state() == DataChannel.State.CLOSED) {
+                            onPeerStateChanged(false)
                         }
                     }
                     override fun onMessage(buffer: DataChannel.Buffer) {
@@ -268,6 +273,7 @@ class WebRtcStreamer(
             override fun onTrack(transceiver: RtpTransceiver?) {}
         }) ?: return
 
+        pcRef = pc
         peerConnection = pc
 
         // Unified Plan: setRemoteDescription FIRST so addTrack binds to the offer's recvonly video transceiver

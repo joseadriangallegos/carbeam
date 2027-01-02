@@ -213,7 +213,11 @@ class MainActivity : ComponentActivity() {
 
         val savedQuality = QualityPrefs.load(this)
         if (OrientationLockManager.hasOverlayPermission(this)) {
-            OrientationLockManager.applyMode(this, savedQuality.orientationMode)
+            if (ServerStateHolder.state.value.isPeerConnected) {
+                OrientationLockManager.applyMode(this, savedQuality.orientationMode)
+            } else {
+                OrientationLockManager.applyMode(this, OrientationMode.AUTO)
+            }
         }
 
         handleTabIntent(intent)
@@ -389,10 +393,10 @@ class MainActivity : ComponentActivity() {
                             quality = updated
                             QualityPrefs.save(this, updated)
                             if (orientationChanged) {
-                                if (ServerStateHolder.state.value.isStreaming) {
+                                if (ServerStateHolder.state.value.isPeerConnected) {
                                     notifyOrientationMode(updated.orientationMode)
                                 } else {
-                                    OrientationLockManager.applyMode(this, updated.orientationMode)
+                                    OrientationLockManager.applyMode(this, OrientationMode.AUTO)
                                 }
                             }
                             if (audioChanged) {
@@ -1548,7 +1552,8 @@ private fun SettingsCockpitStage(
                 modifier = Modifier.weight(1f),
                 title = stringResource(if (active) R.string.tile_projection_active else R.string.tile_projection),
                 subtitle = when {
-                    state.isPeerConnected -> stringResource(R.string.tile_projection_connected, state.streamWidth, state.streamHeight)
+                    state.isPeerConnected -> state.connectedClientInfo
+                        ?: stringResource(R.string.tile_projection_connected, state.streamWidth, state.streamHeight)
                     state.isStreaming -> stringResource(R.string.tile_projection_waiting)
                     else -> stringResource(R.string.tile_projection_tap_start)
                 },

@@ -148,34 +148,42 @@ class CarBeamService : Service() {
                         ServerStateHolder.update { it.copy(streamWidth = w, streamHeight = h) }
                     },
                     onPeerStateChanged = { connected ->
+                        val prevConnected = ServerStateHolder.state.value.isPeerConnected
                         ServerStateHolder.update { it.copy(isPeerConnected = connected) }
                         if (connected) {
                             wakeUpDisplayIfAsleep()
                             startTelemetryLoop()
                             val cfg = QualityPrefs.load(applicationContext)
+                            if (cfg.orientationMode != OrientationMode.AUTO) {
+                                applyEffectiveOrientation(cfg.orientationMode)
+                            }
                             if (cfg.dimPhoneScreen) {
                                 scope.launch { RootPowerHelper.applyDimmedScreen() }
                             }
                             if (cfg.displayDensityDpi > 0) {
                                 scope.launch { RootDisplayHelper.applyDensity(cfg.displayDensityDpi) }
                             }
-                        } else {
+                        } else if (prevConnected || lastViewportW > 0) {
+                            lastViewportW = 0
+                            lastViewportH = 0
+                            ServerStateHolder.update { it.copy(connectedClientInfo = null) }
                             stopTelemetryLoop()
                             scope.launch {
                                 RootDisplayHelper.resetDisplaySize()
                                 RootPowerHelper.restoreScreenBrightness()
                             }
-                            if (QualityPrefs.load(applicationContext).orientationMode == OrientationMode.AUTO) {
-                                OrientationLockManager.applyMode(applicationContext, OrientationMode.AUTO)
-                            }
+                            OrientationLockManager.applyMode(applicationContext, OrientationMode.AUTO)
                         }
                     },
                     onStopped = { reason ->
+                        lastViewportW = 0
+                        lastViewportH = 0
                         stopTelemetryLoop()
                         scope.launch {
                             RootDisplayHelper.resetDisplaySize()
                             RootPowerHelper.restoreScreenBrightness()
                         }
+                        OrientationLockManager.applyMode(applicationContext, OrientationMode.AUTO)
                         ServerStateHolder.update {
                             it.copy(
                                 isRunning = false,
@@ -184,6 +192,7 @@ class CarBeamService : Service() {
                                 streamStartedAtMs = null,
                                 streamWidth = 0,
                                 streamHeight = 0,
+                                connectedClientInfo = null,
                                 lastError = reason
                             )
                         }
@@ -244,9 +253,19 @@ class CarBeamService : Service() {
                     wakeUpDisplayIfAsleep()
                     val w = json.optInt("width", 0)
                     val h = json.optInt("height", 0)
+                    val clientName = json.optString("clientName", "").trim()
+                    val renderer = json.optString("renderer", "").trim()
                     if (w > 0 && h > 0) {
                         lastViewportW = w
                         lastViewportH = h
+                        if (clientName.isNotEmpty()) {
+                            val info = buildString {
+                                append(clientName)
+                                append(" · ${w}×${h}")
+                                if (renderer.isNotEmpty()) append(" · $renderer")
+                            }
+                            ServerStateHolder.update { it.copy(connectedClientInfo = info) }
+                        }
                         val cfg = QualityPrefs.load(applicationContext)
                         if (cfg.orientationMode == OrientationMode.AUTO) {
                             applyEffectiveOrientation(OrientationMode.AUTO)

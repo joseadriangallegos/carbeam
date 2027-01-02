@@ -322,13 +322,34 @@
     btn.classList.toggle('dock-btn-primary', audioToBrowser);
   }
 
+  function detectClientLabel() {
+    const ua = navigator.userAgent || '';
+    if (/Tesla/i.test(ua)) return 'Tesla Browser';
+    const isIpad = /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIpad) return 'iPad (Safari)';
+    if (/iPhone/i.test(ua)) return 'iPhone (Safari)';
+    if (/Android/i.test(ua)) return 'Android Browser';
+    if (/Edg\//i.test(ua)) return 'Desktop Edge';
+    if (/Chrome\//i.test(ua)) return 'Desktop Chrome';
+    if (/Safari\//i.test(ua)) return 'Mac Safari';
+    if (/Firefox\//i.test(ua)) return 'Firefox';
+    return 'Web Browser';
+  }
+
   function sendViewportSize() {
     const stage = document.querySelector('.stage');
     if (!stage) return;
     const w = Math.round(stage.clientWidth || window.innerWidth);
     const h = Math.round(stage.clientHeight || (window.innerHeight - 54));
     if (w > 100 && h > 100) {
-      sendControl({ type: 'viewport', width: w, height: h });
+      sendControl({
+        type: 'viewport',
+        width: w,
+        height: h,
+        dpr: Number((window.devicePixelRatio || 1).toFixed(2)),
+        clientName: detectClientLabel(),
+        renderer: useCanvasVideo ? 'Canvas' : 'Video'
+      });
     }
   }
 

@@ -19,6 +19,7 @@ data class ServerUiState(
     val audioToBrowser: Boolean = false,
     val streamWidth: Int = 0,
     val streamHeight: Int = 0,
+    val connectedClientInfo: String? = null,
     val lastError: String? = null
 )
 
